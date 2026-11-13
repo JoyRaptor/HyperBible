@@ -1,8 +1,13 @@
+import { fixStyle, setStyle } from "./styleClasses";
+import { setHtml } from "./dom";
+import { loadBundledFont } from "./fonts";
 import { App, PluginSettingTab, Notice } from "obsidian";
 import type ScriptureScribePlugin from "./main";
 import { TRANSLATIONS } from "./settings";
 import { clearScriptureCache } from "./fetcher";
 import { setDefAdvanced } from "./defHelpers";
+import { renderGrammar } from "./grammarView";
+import { tileLabel } from "./grammar";
 import { getBookPalette, contrastSafePalette } from "./bookColorUtils";
 import { getIcon } from "./iconRegistry";
 import { listSkins, skinsFolderPath, BUILTIN_SKIN_LABEL, SKIN_GUIDE_TEXT } from "./verseCardSkins";
@@ -23,7 +28,7 @@ const BRAND_ICONS: Record<string, string> = {
 };
 
 function copyToast(text: string, label: string): void {
-  navigator.clipboard?.writeText(text).then(() => {
+  void navigator.clipboard?.writeText(text).then(() => {
     new Notice(`✓ ${label} copied!`, 2500);
   });
 }
@@ -47,32 +52,7 @@ const FONT_FLAT_LIST = [
   { key: "Megrim", display: "Megrim", css: "'Megrim', cursive" },
 ];
 
-const GFONTS_URLS: Record<string, string> = {
-  "Inter": "Inter:wght@400;600",
-  "Plus Jakarta": "Plus+Jakarta+Sans:wght@400;600",
-  "Lora": "Lora:wght@400;600",
-  "Playfair": "Playfair+Display:wght@400;700",
-  "EB Garamond": "EB+Garamond:wght@400;600",
-  "Cormorant": "Cormorant+Garamond:wght@400;600",
-  "Cinzel": "Cinzel:wght@700",
-  "UnifrakturMaguntia": "UnifrakturMaguntia",
-  "Aref Ruqaa": "Aref+Ruqaa:wght@400;700",
-  "Grenze Gotisch": "Grenze+Gotisch:wght@400;600",
-  "Sansation": "Sansation",
-  "Baumans": "Baumans",
-  "Aldrich": "Aldrich",
-  "Megrim": "Megrim",
-};
-
-const loadGFont = (key: string) => {
-  if (key === "default" || !GFONTS_URLS[key]) return;
-  const id = `ss-gfont-${key.replace(/\s/g, "")}`;
-  if (document.getElementById(id)) return;
-  const link = document.createElement("link");
-  link.id = id; link.rel = "stylesheet";
-  link.href = `https://fonts.googleapis.com/css2?family=${GFONTS_URLS[key]}&display=swap`;
-  document.head.appendChild(link);
-};
+const loadGFont = (key: string) => { void loadBundledFont(key); };
 
 // Book color families for the word-card preview: one representative book each.
 const COLOR_FAMILIES = [
@@ -93,88 +73,6 @@ const SAMPLE_PASSAGE = [
 
 // ── Styles ───────────────────────────────────────────────────────────────────
 // One fluid column: nothing has a fixed width, rows wrap, so the page lays out at any window size.
-const STYLE_ID = "ss-settings-v2";
-const STYLES = `
-.ss-set { --ss-a: #8c5cff; --ss-b: #ff4fc8; --ss-c: #35d6ff; max-width: 820px; margin: 0 auto; padding-bottom: 40px; }
-.ss-set * { box-sizing: border-box; }
-.ss-set-head { display: flex; align-items: center; gap: 16px; padding: 4px 0 14px; flex-wrap: wrap; }
-.ss-set-head-icon svg { width: 60px !important; height: 60px !important; }
-.ss-set-title { font-size: 26px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1;
-  background: linear-gradient(100deg, var(--ss-c), var(--ss-a) 45%, var(--ss-b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.ss-set-sub { color: var(--text-muted); font-size: 13px; margin-top: 2px; }
-.ss-set-head-actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
-.ss-set-nav { position: sticky; top: 0; z-index: 5; display: flex; gap: 6px; flex-wrap: wrap; padding: 10px 0;
-  background: var(--background-primary); border-bottom: 1px solid var(--background-modifier-border); margin-bottom: 18px; }
-.ss-set-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px 5px 7px; border-radius: 999px; font-size: 12px; font-weight: 600;
-  border: 1px solid var(--background-modifier-border); background: var(--background-secondary); color: var(--text-normal); cursor: pointer; box-shadow: none; height: auto; }
-.ss-set-chip:hover { border-color: var(--ss-a); }
-.ss-set-chip svg { width: 18px !important; height: 18px !important; }
-.ss-sec { scroll-margin-top: 64px; border: 1px solid var(--background-modifier-border); border-radius: 14px; padding: 18px 20px 8px; margin-bottom: 18px;
-  background: var(--background-secondary); position: relative; overflow: hidden; }
-.ss-sec::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, var(--ss-c), var(--ss-a), var(--ss-b)); opacity: .85; }
-.ss-sec.ss-quiet::before { opacity: .25; }
-.ss-sec-head { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
-.ss-sec-head svg { width: 34px !important; height: 34px !important; }
-.ss-sec-title { font-size: 16px; font-weight: 750; }
-.ss-sec-desc { font-size: 12px; color: var(--text-muted); }
-.ss-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 12px 0; border-top: 1px solid var(--background-modifier-border); }
-.ss-sec-head + .ss-row, .ss-preview + .ss-row { border-top: none; }
-.ss-row-info { flex: 1 1 240px; min-width: 0; }
-.ss-row-name { font-size: 14px; font-weight: 600; }
-.ss-row-desc { font-size: 12px; color: var(--text-muted); line-height: 1.45; margin-top: 2px; }
-.ss-row-ctl { flex: 0 1 auto; margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
-.ss-row.ss-stack .ss-row-ctl { flex-basis: 100%; margin-left: 0; justify-content: flex-start; }
-.ss-seg { display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px; border-radius: 10px; background: var(--background-primary); border: 1px solid var(--background-modifier-border); }
-.ss-seg button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 7px; font-size: 12.5px; font-weight: 600; height: auto;
-  background: transparent; border: none; box-shadow: none; color: var(--text-muted); cursor: pointer; }
-.ss-seg button svg { width: 18px !important; height: 18px !important; }
-.ss-seg button:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
-.ss-seg button.on { color: #fff; background: linear-gradient(110deg, var(--ss-a), var(--ss-b)); box-shadow: 0 2px 10px rgba(140, 92, 255, .35); }
-.ss-switch { position: relative; width: 44px; height: 24px; flex: none; }
-.ss-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
-.ss-switch span { position: absolute; inset: 0; border-radius: 24px; background: var(--background-modifier-border); transition: background .2s; cursor: pointer; }
-.ss-switch span::before { content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; border-radius: 50%; background: #fff; transition: transform .25s cubic-bezier(.34,1.56,.64,1); box-shadow: 0 1px 3px rgba(0,0,0,.3); }
-.ss-switch input:checked + span { background: linear-gradient(110deg, var(--ss-a), var(--ss-b)); }
-.ss-switch input:checked + span::before { transform: translateX(20px); }
-.ss-range { display: inline-flex; align-items: center; gap: 10px; }
-.ss-range input { width: 160px; accent-color: var(--ss-a); }
-.ss-range output { min-width: 52px; text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 600; color: var(--text-muted); }
-.ss-set select, .ss-set .ss-text { background: var(--background-primary); border: 1px solid var(--background-modifier-border); border-radius: 7px; padding: 5px 10px; font-size: 13px; color: var(--text-normal); }
-.ss-set .ss-text { width: 100%; font-family: var(--font-monospace); }
-.ss-set textarea.ss-text { min-height: 70px; resize: vertical; }
-.ss-btn2 { padding: 6px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 650; cursor: pointer; height: auto; border: 1px solid var(--background-modifier-border); background: var(--background-primary); color: var(--text-normal); box-shadow: none; }
-.ss-btn2:hover { border-color: var(--ss-a); }
-.ss-btn2.ss-go { color: #fff; border: none; background: linear-gradient(110deg, var(--ss-a), var(--ss-b)); box-shadow: 0 3px 12px rgba(255, 79, 200, .3); }
-.ss-preview { border-radius: 12px; border: 1px solid var(--background-modifier-border); background: var(--background-primary); padding: 14px 16px; margin: 8px 0 6px; }
-.ss-pv-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.ss-pv-book { font-family: Georgia, serif; letter-spacing: .14em; font-size: 13px; font-weight: 700; }
-.ss-pv-pill { margin-left: auto; font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 5px; }
-.ss-pv-text { line-height: 1.9; }
-.ss-pv-text sup { font-size: .62em; font-weight: 700; margin: 0 2px 0 6px; }
-.ss-pv-hl { border-radius: 4px; padding: 1px 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-.ss-pv-legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px; font-size: 11px; color: var(--text-muted); }
-.ss-pv-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
-.ss-fonts { display: flex; flex-wrap: wrap; gap: 6px; }
-.ss-fonts button { padding: 6px 12px; border-radius: 8px; font-size: 14px; cursor: pointer; height: auto; box-shadow: none; border: 1px solid var(--background-modifier-border); background: var(--background-primary); color: var(--text-normal); }
-.ss-fonts button.on { border-color: var(--ss-a); box-shadow: 0 0 0 2px rgba(140, 92, 255, .35); }
-.ss-words { display: flex; flex-wrap: wrap; gap: 6px; }
-.ss-wc { text-align: center; border-radius: 8px; padding: 7px 10px; min-width: 76px; border: 1px solid var(--background-modifier-border); background: var(--background-secondary); line-height: 1.3; }
-.ss-wc-e { font-size: 11px; color: var(--text-normal); }
-.ss-wc-o { font-size: 16px; font-style: italic; }
-.ss-wc-t { font-size: 9.5px; color: var(--text-muted); }
-.ss-wc-s, .ss-wc-m { font-size: 9px; font-weight: 700; }
-.ss-def { margin-top: 10px; border-radius: 9px; padding: 9px 12px; font-size: 12px; }
-.ss-def-h { font-weight: 800; font-size: 11px; margin-bottom: 4px; }
-.ss-def-m { margin-top: 6px; padding: 7px 9px; border-radius: 7px; background: rgba(255,255,255,.6); }
-.ss-def-m b { display: block; font-size: 10px; font-variant: all-small-caps; letter-spacing: .04em; }
-.ss-def-m span { font-style: italic; color: #2a2838; }
-.ss-checks { display: flex; flex-wrap: wrap; gap: 6px 16px; }
-.ss-checks label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
-.ss-pills { display: flex; flex-wrap: wrap; gap: 8px; }
-.ss-brand { display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border: none; border-radius: 20px; color: #fff; cursor: pointer; font-size: 12px; font-weight: 700; height: auto; box-shadow: none; }
-.ss-brand:hover { filter: brightness(1.1); }
-.ss-label { font-size: 10px; font-weight: 800; letter-spacing: .1em; color: var(--text-muted); margin: 10px 0 6px; }
-`;
 
 type Opt<T extends string> = { value: T; label: string; icon?: string };
 
@@ -193,17 +91,12 @@ export class ScriptureScribeSettingTab extends PluginSettingTab {
   private async save(): Promise<void> { await this.plugin.saveSettings(); }
 
   display(): void {
-    document.getElementById("ss-design-system")?.remove(); // pre-1.0 settings stylesheet
-    if (!document.getElementById(STYLE_ID)) {
-      const style = document.head.createEl("style", { attr: { id: STYLE_ID } });
-      style.textContent = STYLES;
-    }
     const { containerEl } = this;
     containerEl.empty();
     const root = containerEl.createDiv({ cls: "ss-set" });
 
     const head = root.createDiv({ cls: "ss-set-head" });
-    head.createDiv({ cls: "ss-set-head-icon" }).innerHTML = getIcon("Open-Bible-app-icon", 60);
+    setHtml(head.createDiv({ cls: "ss-set-head-icon" }), getIcon("Open-Bible-app-icon", 60));
     const titles = head.createDiv();
     titles.createDiv({ cls: "ss-set-title", text: "ScriptureScribe" });
     titles.createDiv({ cls: "ss-set-sub", text: `v${this.plugin.manifest.version} · a second brain for your Bible` });
@@ -222,7 +115,7 @@ export class ScriptureScribeSettingTab extends PluginSettingTab {
     ];
     for (const [label, icon, , render] of sections) {
       const chip = nav.createEl("button", { cls: "ss-set-chip" });
-      chip.innerHTML = getIcon(icon, 18);
+      setHtml(chip, getIcon(icon, 18));
       chip.createSpan({ text: label });
       chip.addEventListener("click", () => root.querySelector(`[data-sec="${label}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
       render();
@@ -234,7 +127,7 @@ export class ScriptureScribeSettingTab extends PluginSettingTab {
   private section(root: HTMLElement, key: string, icon: string, title: string, desc: string, quiet = false): HTMLElement {
     const sec = root.createDiv({ cls: `ss-sec${quiet ? " ss-quiet" : ""}`, attr: { "data-sec": key } });
     const head = sec.createDiv({ cls: "ss-sec-head" });
-    head.createDiv().innerHTML = getIcon(icon, 34);
+    setHtml(head.createDiv(), getIcon(icon, 34));
     const t = head.createDiv();
     t.createDiv({ cls: "ss-sec-title", text: title });
     if (desc) t.createDiv({ cls: "ss-sec-desc", text: desc });
@@ -253,12 +146,12 @@ export class ScriptureScribeSettingTab extends PluginSettingTab {
     const seg = parent.createDiv({ cls: "ss-seg" });
     for (const o of opts) {
       const b = seg.createEl("button", { cls: o.value === value ? "on" : "" });
-      if (o.icon) b.innerHTML = getIcon(o.icon, 18);
+      if (o.icon) setHtml(b, getIcon(o.icon, 18));
       b.createSpan({ text: o.label });
-      b.addEventListener("click", async () => {
+      b.addEventListener("click", () => { void (async () => {
         seg.querySelectorAll("button").forEach(x => x.toggleClass("on", x === b));
         await onChange(o.value);
-      });
+      })(); });
     }
   }
 
@@ -267,7 +160,7 @@ export class ScriptureScribeSettingTab extends PluginSettingTab {
     const input = label.createEl("input", { type: "checkbox" });
     input.checked = value;
     label.createSpan();
-    input.addEventListener("change", () => onChange(input.checked));
+    input.addEventListener("change", () => { void onChange(input.checked); });
   }
 
   private range(parent: HTMLElement, min: number, max: number, step: number, value: number, unit: string,
@@ -277,14 +170,14 @@ export class ScriptureScribeSettingTab extends PluginSettingTab {
     input.min = String(min); input.max = String(max); input.step = String(step); input.value = String(value);
     const out = wrap.createEl("output", { text: `${value}${unit}` });
     input.addEventListener("input", () => { out.textContent = `${input.value}${unit}`; onInput(Number(input.value)); });
-    input.addEventListener("change", () => onChange(Number(input.value)));
+    input.addEventListener("change", () => { void onChange(Number(input.value)); });
   }
 
   private select(parent: HTMLElement, options: Record<string, string>, value: string, onChange: (v: string) => void | Promise<void>): void {
     const sel = parent.createEl("select");
     for (const [k, v] of Object.entries(options)) sel.createEl("option", { text: v, value: k });
     sel.value = value;
-    sel.addEventListener("change", () => onChange(sel.value));
+    sel.addEventListener("change", () => { void onChange(sel.value); });
   }
 
   private button(parent: HTMLElement, text: string, onClick: () => void, primary = false): HTMLButtonElement {
@@ -297,7 +190,7 @@ export class ScriptureScribeSettingTab extends PluginSettingTab {
     const el = lines > 1 ? parent.createEl("textarea", { cls: "ss-text" }) : parent.createEl("input", { cls: "ss-text", type: "text" });
     if (el instanceof HTMLTextAreaElement) el.rows = lines;
     el.value = value;
-    el.addEventListener("change", () => onChange(el.value));
+    el.addEventListener("change", () => { void onChange(el.value); });
   }
 
   private refreshPalettes(): void {
@@ -348,22 +241,22 @@ export class ScriptureScribeSettingTab extends PluginSettingTab {
 
     const draw = (opacity = this.s.vaultHighlight.opacity, size = this.s.bibleText.fontSize, fontKey = this.s.bibleText.fontFamily) => {
       const pal = contrastSafePalette(getBookPalette(45, this.s.display.useBookColors !== false));
-      book.style.color = pal.base;
-      pill.style.background = pal.base;
-      pill.style.color = pal.textOnVivid;
+      setStyle(book, "color", pal.base);
+      setStyle(pill, "background", pal.base);
+      setStyle(pill, "color", pal.textOnVivid);
       loadGFont(fontKey);
-      text.style.fontFamily = FONT_FLAT_LIST.find(f => f.key === fontKey)?.css ?? "inherit";
-      text.style.fontSize = `${size}px`;
+      setStyle(text, "font-family", FONT_FLAT_LIST.find(f => f.key === fontKey)?.css ?? "inherit");
+      setStyle(text, "font-size", `${size}px`);
       setVaultHighlightSettings(opacity, this.s.vaultHighlight.textColor);
       text.empty();
       for (const verse of SAMPLE_PASSAGE) {
         const sup = text.createEl("sup", { text: String(verse.v) });
-        sup.style.color = pal.base;
+        setStyle(sup, "color", pal.base);
         const span = text.createSpan({ text: verse.text });
         if (verse.notes.length) {
           span.addClass("ss-pv-hl");
-          span.style.background = buildVerseHighlightStyle(verse.notes).background;
-          span.style.color = getVaultHighlightTextColor();
+          setStyle(span, "background", buildVerseHighlightStyle(verse.notes).background);
+          setStyle(span, "color", getVaultHighlightTextColor());
         }
         text.appendText(" ");
       }
@@ -375,17 +268,25 @@ export class ScriptureScribeSettingTab extends PluginSettingTab {
     for (const font of FONT_FLAT_LIST) {
       loadGFont(font.key);
       const b = fonts.createEl("button", { text: font.display, cls: font.key === this.s.bibleText.fontFamily ? "on" : "" });
-      b.style.fontFamily = font.css;
-      b.addEventListener("click", async () => {
+      setStyle(b, "font-family", font.css);
+      b.addEventListener("click", () => { void (async () => {
         fonts.querySelectorAll("button").forEach(x => x.toggleClass("on", x === b));
         this.s.bibleText.fontFamily = font.key;
         draw();
         await this.save();
-      });
+      })(); });
     }
 
     c = this.row(sec, "Text size", "Bible mode and the reading panel.");
     this.range(c, 11, 26, 1, this.s.bibleText.fontSize, " px", v => draw(undefined, v), async v => { this.s.bibleText.fontSize = v; await this.save(); });
+
+    c = this.row(sec, "Interface text size", "Labels, buttons, word cards and search results. Bible text keeps its own size above.");
+    this.range(c, 80, 150, 5, this.s.display.uiTextScale ?? 100, "%",
+      v => document.body.setCssProps({ "--ss-ui-scale": String(v / 100) }),
+      async v => { this.s.display.uiTextScale = v; await this.save(); });
+
+    c = this.row(sec, "Reduce motion", "Calms the flashes, springs and ripples. Off keeps every animation as it is.");
+    this.toggle(c, this.s.display.reduceMotion === true, async v => { this.s.display.reduceMotion = v; await this.save(); });
 
     c = this.row(sec, "Highlight strength", "How vivid the note highlights are in Bible mode.");
     this.range(c, 10, 100, 1, this.s.vaultHighlight.opacity, "%", v => draw(v), async v => { this.s.vaultHighlight.opacity = v; draw(); await this.save(); });
@@ -414,7 +315,7 @@ export class ScriptureScribeSettingTab extends PluginSettingTab {
 
     let c = this.row(sec, "Skin", "Each skin is an HTML file in the plugin's skins folder.");
     const skinRow = c;
-    listSkins(plugin.app.vault.adapter, pluginDir).then(files => {
+    void listSkins(plugin.app.vault.adapter, pluginDir).then(files => {
       const options: Record<string, string> = { "": BUILTIN_SKIN_LABEL };
       for (const f of files) options[f] = f.replace(/\.html?$/i, "");
       const current = this.s.display.cardSkin;
@@ -429,7 +330,7 @@ export class ScriptureScribeSettingTab extends PluginSettingTab {
         const card = plugin.tooltip.card;
         if (!card) return;
         card.reloadSkin();
-        card.show({
+        void card.show({
           key: "preview", reference: "John 3:16", version: "KJV", book: "John", testament: "nt",
           text: "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.",
           palette: { base: "#7c5cff", light: "#e4dcff", mid: "#a995ff", dark: "#3a2a99" },
@@ -461,7 +362,7 @@ export class ScriptureScribeSettingTab extends PluginSettingTab {
     const sec = this.section(root, "Study", "interliniar", "Word study", "Interlinear word cards and Strong's definitions. Tap a color family to check how each part of the Bible reads.");
     const preview = sec.createDiv({ cls: "ss-preview" });
     const families = preview.createDiv({ cls: "ss-seg" });
-    families.style.marginBottom = "10px";
+    fixStyle(families, "ss-s-margin-bottom__10px");
     const words = preview.createDiv({ cls: "ss-words" });
     const def = preview.createDiv({ cls: "ss-def" });
     let family = 41;
@@ -473,24 +374,39 @@ export class ScriptureScribeSettingTab extends PluginSettingTab {
       SAMPLE_WORDS.forEach((w, i) => {
         const selected = i === 1;
         const card = words.createDiv({ cls: "ss-wc" });
-        if (selected) { card.style.background = pal.light; card.style.borderColor = pal.base; card.style.boxShadow = `0 2px 12px ${pal.base}55`; }
-        if (d.cardShowEnglish !== false) card.createDiv({ cls: "ss-wc-e", text: w.english }).style.color = selected ? "#1a1a2e" : "";
-        card.createDiv({ cls: "ss-wc-o", text: w.original }).style.color = selected ? pal.textOnLight : pal.mid;
-        if (d.cardShowTranslit !== false) card.createDiv({ cls: "ss-wc-t", text: w.translit }).style.color = selected ? "#55526a" : "";
-        if (d.cardShowStrongs !== false) card.createDiv({ cls: "ss-wc-s", text: w.strongs }).style.color = selected ? pal.textOnLight : pal.mid;
-        if (this.s.morphology.enabled) card.createDiv({ cls: "ss-wc-m", text: w.morph }).style.color = selected ? pal.textOnLight : pal.mid;
+        if (selected) { setStyle(card, "background", pal.light); setStyle(card, "border-color", pal.base); setStyle(card, "box-shadow", `0 2px 12px ${pal.base}55`); }
+        if (d.cardShowEnglish !== false) setStyle(card.createDiv({ cls: "ss-wc-e", text: w.english }), "color", selected ? "#1a1a2e" : "");
+        setStyle(card.createDiv({ cls: "ss-wc-o", text: w.original }), "color", selected ? pal.textOnLight : pal.mid);
+        if (d.cardShowTranslit !== false) setStyle(card.createDiv({ cls: "ss-wc-t", text: w.translit }), "color", selected ? "#55526a" : "");
+        if (d.cardShowStrongs !== false) setStyle(card.createDiv({ cls: "ss-wc-s", text: w.strongs }), "color", selected ? pal.textOnLight : pal.mid);
+        if (this.s.morphology.enabled) {
+          const label = this.s.morphology.grammarLevel === "beginner" ? tileLabel(w.morph) ?? w.morph : w.morph;
+          setStyle(card.createDiv({ cls: "ss-wc-m", text: label }), "color", selected ? pal.textOnLight : pal.mid);
+        }
       });
       def.empty();
-      def.style.background = pal.light;
-      def.style.border = `1px solid ${pal.mid}`;
-      def.createDiv({ cls: "ss-def-h", text: "G2098 · gospel · εὐαγγέλιον" }).style.color = pal.textOnLight;
-      def.createDiv({ text: this.s.morphology.uiMode === "advanced"
+      setStyle(def, "background", pal.light);
+      setStyle(def, "border", `1px solid ${pal.mid}`);
+      setStyle(def.createDiv({ cls: "ss-def-h", text: "G2098 · gospel · εὐαγγέλιον" }), "color", pal.textOnLight);
+      fixStyle(def.createDiv({ text: this.s.morphology.uiMode === "advanced"
         ? "εὐαγγέλιον, -ου, τό (εὐάγγελος), [in LXX for בְּשׂרָה ;] 1. in cl., a reward for good tidings. 2. later, the good tidings…"
-        : "good news, the gospel: the message of salvation." }).style.color = "#1a1a2e";
+        : "good news, the gospel: the message of salvation." }), "ss-s-color__1a1a2e");
       if (this.s.morphology.enabled) {
-        const m = def.createDiv({ cls: "ss-def-m" });
-        m.createEl("b", { text: "noun · accusative · singular · neuter" }).style.color = pal.textOnLight;
-        m.createSpan({ text: "person/place/thing · direct object · one" });
+        // The same grammar box as the reading panel, at the chosen depth.
+        renderGrammar(def.createDiv(), SAMPLE_WORDS[1].morph, {
+          level: this.s.morphology.grammarLevel ?? "learner",
+          gloss: SAMPLE_WORDS[1].english,
+          showNotes: this.s.morphology.showTeachingNotes,
+          accent: pal.textOnLight,
+          tint: pal.mid,
+          onLevelChange: (level) => {
+            this.s.morphology.grammarLevel = level;
+            void this.save();
+            // Keep the Grammar depth switch below in step with the one in the preview.
+            const levels = ["beginner", "learner", "scholar"];
+            this.containerEl.querySelectorAll("[data-ss-depth] button").forEach((b, i) => b.toggleClass("on", levels[i] === level));
+          },
+        });
       }
     };
     for (const f of COLOR_FAMILIES) {
@@ -511,14 +427,20 @@ export class ScriptureScribeSettingTab extends PluginSettingTab {
       const cb = l.createEl("input", { type: "checkbox" });
       cb.checked = value;
       l.appendText(label);
-      cb.addEventListener("change", async () => { onChange(cb.checked); draw(); await this.save(); });
+      cb.addEventListener("change", () => { void (async () => { onChange(cb.checked); draw(); await this.save(); })(); });
     };
     check("English gloss", this.s.display.cardShowEnglish !== false, v => this.s.display.cardShowEnglish = v);
     check("Transliteration", this.s.display.cardShowTranslit !== false, v => this.s.display.cardShowTranslit = v);
     check("Strong's number", this.s.display.cardShowStrongs !== false, v => this.s.display.cardShowStrongs = v);
     check("Grammar (morphology)", this.s.morphology.enabled, v => this.s.morphology.enabled = v);
 
-    c = this.row(sec, "Teaching notes", "Short 💡 notes on why a grammatical form matters.");
+    c = this.row(sec, "Grammar depth", "Beginner explains each word in everyday language with its grammar name beside it — good for learning, or for teaching children. Learner gives the names with short meanings. Scholar shows compact parsing and the code. You can also switch inside any grammar box.");
+    this.segmented(c, [{ value: "beginner", label: "Beginner" }, { value: "learner", label: "Learner" }, { value: "scholar", label: "Scholar" }],
+      this.s.morphology.grammarLevel ?? "learner",
+      async v => { this.s.morphology.grammarLevel = v; await this.save(); this.redrawWords(); });
+    c.lastElementChild?.setAttribute("data-ss-depth", "");
+
+    c = this.row(sec, "Why it matters", "At Learner depth, a short note on why the key form in a word matters.");
     this.toggle(c, this.s.morphology.showTeachingNotes, async v => { this.s.morphology.showTeachingNotes = v; await this.save(); });
 
     c = this.row(sec, "Cross-references shown", "How many appear before “show all”.");
@@ -569,7 +491,7 @@ export class ScriptureScribeSettingTab extends PluginSettingTab {
     this.textInput(c, this.s.vaultScan.additionalExclusions.join("\n"), 2, async v => { this.s.vaultScan.additionalExclusions = v.split("\n").map(x => x.trim()).filter(Boolean); await this.save(); });
 
     c = this.row(sec, "Rescan notes", "Re-read every note for verse references now.");
-    this.button(c, "Scan now", () => this.plugin.startVaultScan(true));
+    this.button(c, "Scan now", () => { void this.plugin.startVaultScan(true); });
 
     c = this.row(sec, "Clear saved verses", "Forget online verses and chapters fetched this session, so they load fresh.");
     this.button(c, "Clear", () => { clearScriptureCache(); new Notice("ScriptureScribe: saved online verses cleared."); });
@@ -581,8 +503,8 @@ export class ScriptureScribeSettingTab extends PluginSettingTab {
     const sec = this.section(root, "Support", "olive-branch-give", "Community & support", "ScriptureScribe is free. Say hello, share feedback, or support the work.", true);
     const pill = (parent: HTMLElement, label: string, bg: string, icon: string, onClick: () => void) => {
       const b = parent.createEl("button", { cls: "ss-brand" });
-      b.style.background = bg;
-      b.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14">${icon}</svg>`;
+      setStyle(b, "background", bg);
+      setHtml(b, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14">${icon}</svg>`);
       b.appendText(label);
       b.addEventListener("click", e => { e.stopPropagation(); onClick(); });
     };

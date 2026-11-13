@@ -1,10 +1,19 @@
 import esbuild from "esbuild";
 import process from "process";
 import builtins from "builtin-modules";
+import fs from "fs";
+import zlib from "zlib";
 
 const prod = process.argv[2] === "production";
 
-await Promise.all([esbuild.build({
+// Concept search's ONNX WebAssembly engine is embedded in main.js (gzipped) rather than fetched from a CDN.
+const wasmGz = "src/assets/wasm/ort-wasm-simd.wasm.gz";
+if (!fs.existsSync(wasmGz)) {
+  fs.mkdirSync("src/assets/wasm", { recursive: true });
+  fs.writeFileSync(wasmGz, zlib.gzipSync(fs.readFileSync("node_modules/@xenova/transformers/dist/ort-wasm-simd.wasm"), { level: 9 }));
+}
+
+await esbuild.build({
   banner: { js: "/* ScriptureScribe Obsidian Plugin */" },
   entryPoints: ["src/main.ts"],
   bundle: true,
@@ -15,7 +24,7 @@ await Promise.all([esbuild.build({
     "@codemirror/state","@codemirror/view",
     "@lezer/common","@lezer/highlight","@lezer/lr",
   ],
-  loader: { ".html": "text", ".md": "text" },
+  loader: { ".html": "text", ".md": "text", ".gz": "binary" },
   format: "cjs",
   target: "es2020",
   logLevel: "info",
@@ -27,13 +36,4 @@ await Promise.all([esbuild.build({
     "import.meta.url": "import.meta.url",
   },
   outfile: "main.js",
-}), esbuild.build({
-  entryPoints: ["src/semanticRuntime.ts"],
-  bundle: true,
-  format: "cjs",
-  target: "es2020",
-  minify: prod,
-  sourcemap: prod ? false : "inline",
-  outfile: "semantic-runtime.js",
-  logLevel: "info",
-})]).catch(() => process.exit(1));
+}).catch(() => process.exit(1));

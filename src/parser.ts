@@ -104,7 +104,7 @@ export function parseScriptureRefs(text: string, translation = "KJV"): Scripture
     const book = names.get(m[1].toLowerCase().replace(/\s+/g, " "))!;
     // Unsupported numbered books ("4 John") must not become an unnumbered book. Only books with numbered
     // siblings can be misread that way, and a number ending a previous address ("Amo3:3 Rom12:2") is not a prefix.
-    if (NUMBERED_FAMILIES.has(book) && /(?<![\d:.])\b(?:[1-4]|I{1,3}|IV|First|Second|Third|Fourth|[1-4](?:st|nd|rd|th))[ \t]+$/i.test(scan.slice(Math.max(0, m.index - 14), m.index))) continue;
+    if (NUMBERED_FAMILIES.has(book) && /(?:^|[^\d:.])\b(?:[1-4]|I{1,3}|IV|First|Second|Third|Fourth|[1-4](?:st|nd|rd|th))[ \t]+$/i.test(scan.slice(Math.max(0, m.index - 14), m.index))) continue;
     if (!m[2] && !m[4]) continue;
     if (!m[4] && VERSE_ONLY_CODES.has(m[1].toLowerCase())) continue;
     const ref = makeRef(book, m.slice(3, 7), m.index, primaryRE.lastIndex, text);

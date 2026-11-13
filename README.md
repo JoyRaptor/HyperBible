@@ -115,6 +115,19 @@ Download the new zip and replace the `scripture-scribe` folder. Your settings ar
 
 </details>
 
+## 🌐 Network use
+
+ScriptureScribe works offline once its data is installed. It has no account, no ads and no telemetry, and it never sends your notes anywhere. It goes online only for the following:
+
+| When | Service | Why |
+|---|---|---|
+| **Once, after installing from Obsidian's Community plugins** | [GitHub Releases](https://github.com/JoyRaptor/ScriptureScribe/releases) (this repository) | Obsidian installs only the plugin's code, so the Bible, Hebrew, Greek, lexicon and search data (`scripture-scribe.zip`, about 78 MB) is downloaded from this version's release. The zip install above already includes it, so nothing is downloaded. |
+| **Once, the first time you search by meaning** | [Hugging Face](https://huggingface.co/Xenova/all-MiniLM-L6-v2) | The small language model (about 23 MB) that turns your search into a meaning. Until it's downloaded, meaning search falls back to keyword scoring. |
+| When you pick WEB, ASV, Young's, Darby or Douay-Rheims | [bible-api.com](https://bible-api.com) | Fetches the verse text in that translation (the reference is sent, nothing else). |
+| When you open a Greek or Hebrew word the offline data doesn't cover | [bolls.life](https://bolls.life), [jsDelivr](https://www.jsdelivr.com) (openscriptures/strongs) | Fallback lookups for interlinear text and Strong's entries. |
+| When you press a word's pronounce button | Google Translate's speech service | Speaks the Greek or Hebrew word (only that word is sent). |
+| When you click a link to BibleGateway or Blue Letter Bible | Your browser | Opens the page; the plugin itself fetches nothing. |
+
 ## 🧭 Commands
 
 Open the command palette with `Ctrl/Cmd + P`:

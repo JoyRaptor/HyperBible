@@ -1,3 +1,4 @@
+import { fixStyle, setFixedStyles } from "./styleClasses";
 // Full-screen verse card overlay ("Card Mode").
 //
 // The engine is the DURABLE half: it fetches nothing and styles nothing. It
@@ -295,7 +296,7 @@ export class VerseCard {
     this.setCursorHidden(this.hideCursor());
     await this.ensureFrame();
     if (this.destroyed || !this.visible || this.currentKey !== c.key) return; // left while loading
-    this.overlay!.style.display = "block";
+    fixStyle(this.overlay, "ss-s-display__block");
     void this.overlay!.offsetHeight; // lay the iframe out before the skin measures its text
     this.updateContent();
   }
@@ -341,18 +342,12 @@ export class VerseCard {
 
   /** The pointer is drawn by the OS, so it can't be covered by the card — hide it instead. */
   private setCursorHidden(hide: boolean): void {
-    if (hide && !document.getElementById("ss-card-cursor-style")) {
-      const st = document.createElement("style");
-      st.id = "ss-card-cursor-style";
-      st.textContent = "html.ss-card-showing, html.ss-card-showing * { cursor: none !important; }";
-      document.head.appendChild(st);
-    }
     document.documentElement.classList.toggle("ss-card-showing", hide);
   }
 
   private finishHide(): void {
     if (this.failsafe) { clearTimeout(this.failsafe); this.failsafe = null; }
-    if (!this.visible && this.overlay) this.overlay.style.display = "none";
+    if (!this.visible && this.overlay) fixStyle(this.overlay, "ss-s-display__none");
   }
 
   private send(msg: any): void {
@@ -402,12 +397,12 @@ export class VerseCard {
     if (!this.overlay) {
       const o = document.createElement("div");
       o.className = "ss-verse-card-overlay";
-      o.style.cssText = "position:fixed;inset:0;z-index:100000;pointer-events:none;display:none;";
+      setFixedStyles(o, "ss-s-position__fixed", "ss-s-inset__0", "ss-s-z-index__100000", "ss-s-pointer-events__none", "ss-s-display__none");
       document.body.appendChild(o);
       this.overlay = o;
       // Phones have no hover to leave: a tap anywhere dismisses the card.
       if (window.matchMedia && window.matchMedia("(hover: none)").matches) {
-        o.style.pointerEvents = "auto";
+        fixStyle(o, "ss-s-pointer-events__auto");
         o.addEventListener("click", () => this.hide(true));
       }
     }
@@ -419,7 +414,7 @@ export class VerseCard {
     f.setAttribute("sandbox", "allow-scripts");
     f.setAttribute("aria-hidden", "true");
     f.setAttribute("tabindex", "-1");
-    f.style.cssText = "width:100%;height:100%;border:0;background:transparent;color-scheme:normal;pointer-events:none;display:block;";
+    setFixedStyles(f, "ss-s-width__100", "ss-s-height__100", "ss-s-border__0", "ss-s-background__transparent", "ss-s-color-scheme__normal", "ss-s-pointer-events__none", "ss-s-display__block");
     f.srcdoc = injectRuntime(html);
     this.overlay.appendChild(f);
     this.frame = f;

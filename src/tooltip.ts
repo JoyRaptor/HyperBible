@@ -1,13 +1,16 @@
+import { fixStyle, setFixedStyles, clearStyle, setStyle, setStyleText, styleOf } from "./styleClasses";
+import { setHtml, makeKeyboardClickable } from "./dom";
 import { mapToHebrew } from "./versification";
 import { renderPassage } from "./textFormatting";
-import { App, Editor } from "obsidian";
+import { App, Editor, setTooltip } from "obsidian";
 import type { VerseCard } from "./verseCard";
 import { ScriptureRef, refToString, parseScriptureRefs, previewRef } from "./parser";
 import { getScripture, sourceLabel } from "./fetcher";
 import { fillVersionMenu } from "./versionMenu";
 import { embedSingleRef, embedInterlinear, getGlobalEmbedStyle, setGlobalEmbedStyle, setCachedCursorOffset, clearCachedCursorOffset } from "./embedEngine";
 import { ScriptureScribeSettings, VERSION_CODES, DEFAULT_SETTINGS } from "./settings";
-import { parseMorph } from "./morphParser";
+import { renderGrammar } from "./grammarView";
+import { readGrammar, scholarLine, tileLabel } from "./grammar";
 import {
   fetchInterlinear, fetchStrongsDefinition, expandMorphCode,
   setActiveInterlinear, clearActiveInterlinear, OT_BOOKS
@@ -90,7 +93,7 @@ export class ScriptureTooltip {
     if (this.triggerHeld()) {
       if (this.currentRef && !this.card!.isVisible()) {
         this.cancelHide();
-        this.el.style.display = "none";
+        fixStyle(this.el, "ss-s-display__none");
         void this.showAsCard(this.currentRef);
       }
     } else if (this.card!.isVisible()) {
@@ -123,8 +126,8 @@ export class ScriptureTooltip {
     // Discreet "switch to full-screen card mode" button
     const cardBtn = this.q<HTMLElement>(".ss-card-btn")!;
     cardBtn.onclick = (e) => { e.stopPropagation(); void this.setCardMode(true, true); };
-    cardBtn.addEventListener("mouseenter", () => { cardBtn.style.opacity = "1"; });
-    cardBtn.addEventListener("mouseleave", () => { cardBtn.style.opacity = "0.5"; });
+    cardBtn.addEventListener("mouseenter", () => { fixStyle(cardBtn, "ss-s-opacity__1"); });
+    cardBtn.addEventListener("mouseleave", () => { fixStyle(cardBtn, "ss-s-opacity__0-5"); });
 
     window.addEventListener("keydown", this.syncMods, true);
     window.addEventListener("keyup", this.syncMods, true);
@@ -137,20 +140,9 @@ export class ScriptureTooltip {
   private buildDOM(): HTMLElement {
     const w = document.createElement("div");
     w.className = "ss-tooltip";
-    w.style.cssText = `
-      position:fixed; z-index:9999; display:none; flex-direction:column;
-      width:340px; max-width:calc(100vw - 20px);
-      background:var(--background-primary);
-      backdrop-filter:blur(18px) saturate(1.6);
-      -webkit-backdrop-filter:blur(18px) saturate(1.6);
-      border:1px solid var(--background-modifier-border);
-      border-radius:10px;
-      box-shadow:0 8px 32px rgba(0,0,0,0.22),0 1px 4px rgba(0,0,0,0.10);
-      font-family:var(--font-interface,-apple-system,sans-serif);
-      font-size:13px; overflow:hidden;
-    `;
+    setFixedStyles(w, "ss-s-position__fixed", "ss-s-z-index__9999", "ss-s-display__none", "ss-s-flex-direction__column", "ss-s-width__340px", "ss-s-max-width__calc-100vw-20px", "ss-s-background__var-background-primary", "ss-s-backdrop-filter__blur-18px-saturate-1-6", "ss-s-webkit-backdrop-filter__blur-18px-saturate-1-6", "ss-s-border__1px-solid-var-backgr-09707f", "ss-s-border-radius__10px", "ss-s-box-shadow__0-8px-32px-rgba-0-0-0e46f7", "ss-s-font-family__var-font-interface-a-8e53ad", "ss-s-font-size__13px", "ss-s-overflow__hidden");
 
-    w.innerHTML = `
+    setHtml(w, `
       <div class="ss-bar" style="
         display:flex; align-items:center; justify-content:space-between;
         padding:5px 8px; flex-shrink:0;
@@ -165,13 +157,13 @@ export class ScriptureTooltip {
             height:${BTN_H}; padding:0 7px;
             background:${_DP.base}; color:${_DP.light};
             border:none; border-radius:4px;
-            cursor:pointer; font-size:10px; font-weight:700;
+            cursor:pointer; font-size:calc(10px * var(--ss-ui-scale, 1)); font-weight:700;
             display:flex; align-items:center; gap:2px;
             flex-shrink:0; white-space:nowrap;
-          "><span class="ss-ver-label">KJV</span><span style="font-size:8px;opacity:.75;margin-left:1px;">▾</span></button>
+          "><span class="ss-ver-label">KJV</span><span style="font-size:calc(8px * var(--ss-ui-scale, 1));opacity:.75;margin-left:1px;">▾</span></button>
 
           <span class="ss-ref-lbl" style="
-            font-size:11px; font-weight:600; color:var(--text-normal);
+            font-size:calc(11px * var(--ss-ui-scale, 1)); font-weight:600; color:var(--text-normal);
             white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
           "></span>
         </div>
@@ -196,7 +188,7 @@ export class ScriptureTooltip {
             background:transparent; color:${_DP.base};
             border:1px solid ${_DP.mid}; border-radius:4px;
             cursor:pointer;
-            font-size:13px; font-style:italic; font-weight:700;
+            font-size:calc(13px * var(--ss-ui-scale, 1)); font-style:italic; font-weight:700;
             font-family:Georgia,serif;
             line-height:${BTN_H}; text-align:center;
             transition:background 0.1s, color 0.1s, border-color 0.1s;
@@ -207,7 +199,7 @@ export class ScriptureTooltip {
             height:${BTN_H}; padding:0 8px;
             background:${_DP.base}; color:${_DP.light};
             border:none; border-radius:4px 0 0 4px;
-            cursor:pointer; font-size:10px; font-weight:700;
+            cursor:pointer; font-size:calc(10px * var(--ss-ui-scale, 1)); font-weight:700;
             white-space:nowrap; line-height:${BTN_H};
           ">Embed</button>
 
@@ -218,7 +210,7 @@ export class ScriptureTooltip {
             background:${_DP.base}; color:${_DP.light};
             border:none; border-left:1px solid ${_DP.mid};
             border-radius:0 4px 4px 0;
-            cursor:pointer; font-size:9px;
+            cursor:pointer; font-size:calc(9px * var(--ss-ui-scale, 1));
             line-height:${BTN_H}; text-align:center;
           ">▾</button>
         </div>
@@ -239,14 +231,14 @@ export class ScriptureTooltip {
         border-radius:6px; box-shadow:0 4px 16px rgba(0,0,0,0.13);
         z-index:10002; min-width:150px; overflow:hidden;
       ">
-        <div class="ss-eopt" data-style="link"    style="padding:7px 12px;cursor:pointer;font-size:12px;">🔗 URL Link</div>
-        <div class="ss-eopt" data-style="tooltip" style="padding:7px 12px;cursor:pointer;font-size:12px;">📎 MD Footnote</div>
-        <div class="ss-eopt" data-style="quote"   style="padding:7px 12px;cursor:pointer;font-size:12px;">❝ Quote Block</div>
+        <div class="ss-eopt" data-style="link"    style="padding:7px 12px;cursor:pointer;font-size:calc(12px * var(--ss-ui-scale, 1));">🔗 URL Link</div>
+        <div class="ss-eopt" data-style="tooltip" style="padding:7px 12px;cursor:pointer;font-size:calc(12px * var(--ss-ui-scale, 1));">📎 MD Footnote</div>
+        <div class="ss-eopt" data-style="quote"   style="padding:7px 12px;cursor:pointer;font-size:calc(12px * var(--ss-ui-scale, 1));">❝ Quote Block</div>
       </div>
 
       <div class="ss-verse-panel" style="flex:1; overflow-y:auto; min-height:0; display:flex; flex-direction:column;">
         <div class="ss-text" style="
-          padding:10px 13px; font-size:13px; color:var(--text-normal);
+          padding:10px 13px; font-size:calc(13px * var(--ss-ui-scale, 1)); color:var(--text-normal);
           line-height:1.75;
         "></div>
         <div class="ss-xref" style="
@@ -255,7 +247,7 @@ export class ScriptureTooltip {
         "></div>
         <div class="ss-foot" style="
           padding:3px 11px 5px;
-          font-size:10px; color:var(--text-muted);
+          font-size:calc(10px * var(--ss-ui-scale, 1)); color:var(--text-muted);
           border-top:1px solid var(--background-modifier-border);
           display:flex; justify-content:space-between; margin-top:auto;
         ">
@@ -277,12 +269,12 @@ export class ScriptureTooltip {
             display:flex; align-items:center; gap:4px; margin-bottom:6px;
           ">
             <div class="ss-shdr" style="
-              flex:1; min-width:0; font-size:10px; color:${_DP.base}; font-weight:700;
+              flex:1; min-width:0; font-size:calc(10px * var(--ss-ui-scale, 1)); color:${_DP.base}; font-weight:700;
             "></div>
             <span class="ss-speaker-wrap" style="flex-shrink:0; display:inline-flex;"></span>
             <button class="ss-def-toggle" style="
               background:none; border:none; cursor:pointer; outline:none; box-shadow:none;
-              font-size:9px; font-weight:700; color:${_DP.base};
+              font-size:calc(9px * var(--ss-ui-scale, 1)); font-weight:700; color:${_DP.base};
               padding:0; line-height:1; flex-shrink:0;
               text-decoration:underline; text-underline-offset:2px;
             ">simple</button>
@@ -291,7 +283,7 @@ export class ScriptureTooltip {
           <div class="ss-sbdy-advanced" style="display:none;"></div>
         </div>
       </div>
-    `;
+    `);
     return w;
   }
 
@@ -317,7 +309,7 @@ export class ScriptureTooltip {
     this.applyPaletteToDOM();
 
     if (this.cardModeOn) {
-      this.el.style.display = "none";
+      fixStyle(this.el, "ss-s-display__none");
       await this.showAsCard(ref);
       return;
     }
@@ -326,7 +318,7 @@ export class ScriptureTooltip {
     this.updateIntBtn();
     this.closeDropdowns();
     this.position(x, y);
-    this.el.style.display = "flex";
+    fixStyle(this.el, "ss-s-display__flex");
 
     const refLbl = this.q<HTMLElement>(".ss-ref-lbl")!;
     const textEl = this.q<HTMLElement>(".ss-text")!;
@@ -337,7 +329,7 @@ export class ScriptureTooltip {
     refLbl.textContent  = refToString(ref);
     textEl.textContent  = "Loading…";
     srcEl.textContent   = "";
-    offEl.style.display = "none";
+    fixStyle(offEl, "ss-s-display__none");
 
     const verse = await getScripture(ref, this.settings);
     if (this.currentRef !== ref) return; // ref changed while fetching
@@ -355,7 +347,7 @@ export class ScriptureTooltip {
 
     // If interlinear was active from the previous verse, open it immediately
     if (this.interlinearState !== "off") {
-      this.openInterlinear(ref);
+      void this.openInterlinear(ref);
     }
   }
 
@@ -429,79 +421,69 @@ export class ScriptureTooltip {
     this.resetToVersePanel();
     this.q<HTMLElement>(".ss-ref-lbl")!.textContent = num;
     this.q<HTMLElement>(".ss-text")!.textContent = "Finding definition...";
-    this.q<HTMLElement>(".ss-int-panel")!.style.display = "flex";
-    this.q<HTMLElement>(".ss-verse-panel")!.style.display = "none";
-    this.q<HTMLElement>(".ss-grid")!.style.display = "none";
-    this.q<HTMLElement>(".ss-int-btn")!.style.display = "none";
+    fixStyle(this.q<HTMLElement>(".ss-int-panel"), "ss-s-display__flex");
+    fixStyle(this.q<HTMLElement>(".ss-verse-panel"), "ss-s-display__none");
+    fixStyle(this.q<HTMLElement>(".ss-grid"), "ss-s-display__none");
+    fixStyle(this.q<HTMLElement>(".ss-int-btn"), "ss-s-display__none");
     this.position(x, y);
-    this.el.style.display = "flex";
+    fixStyle(this.el, "ss-s-display__flex");
 
     const def = await fetchStrongsDefinition(num);
-    if (this.el.style.display === "none") return;
+    if (styleOf(this.el, "display") === "none") return;
 
     const sdefEl = this.q<HTMLElement>(".ss-sdef")!;
-    sdefEl.style.display = "block";
-    sdefEl.innerHTML = ""; // clear old definition icons
+    fixStyle(sdefEl, "ss-s-display__block");
+    sdefEl.empty(); // clear old definition icons
     
     if (def) {
       const callbacks: DefCallbacks = {
-        onStrongsNum: (n) => this.showStrongs(n, x, y, editor),
+        onStrongsNum: (n) => { void this.showStrongs(n, x, y, editor); },
         onVerseRef: (r) => { 
           const refs = parseScriptureRefs(r);
-          if (refs.length) this.show(refs[0], x, y, editor);
+          if (refs.length) void this.show(refs[0], x, y, editor);
         },
         getVerseText: (r) => getKJVText(r)
       };
 
       const header = sdefEl.createDiv({ cls: "ss-sdef-hdr" });
-      header.style.cssText = `display:flex; align-items:center; gap:4px; margin-bottom:6px;`;
+      setFixedStyles(header, "ss-s-display__flex", "ss-s-align-items__center", "ss-s-gap__4px", "ss-s-margin-bottom__6px");
       const title = header.createDiv({ cls: "ss-shdr", text: `${def.number} · ${def.transliteration} · ${def.phonetic}` });
-      title.style.cssText = `flex:1; min-width:0; font-size:10px; color:${accent}; font-weight:700;`;
+      setStyleText(title, `flex:1; min-width:0; font-size:calc(10px * var(--ss-ui-scale, 1)); color:${accent}; font-weight:700;`);
       
       header.appendChild(makeSpeakerLink(def.number, def.original, def.transliteration));
       header.appendChild(makeGlobeLink(def.number));
       
       const toggle = header.createEl("button", { cls: "ss-def-toggle", text: isDefAdvanced() ? "technical" : "simple" });
-      toggle.style.cssText = `background:none; border:none; cursor:pointer; outline:none; box-shadow:none; font-size:9px; font-weight:700; color:${accent}; padding:0; line-height:1; flex-shrink:0; text-decoration:underline; text-underline-offset:2px;`;
+      setStyleText(toggle, `background:none; border:none; cursor:pointer; outline:none; box-shadow:none; font-size:calc(9px * var(--ss-ui-scale, 1)); font-weight:700; color:${accent}; padding:0; line-height:1; flex-shrink:0; text-decoration:underline; text-underline-offset:2px;`);
       toggle.onclick = () => {
         this.toggleDefMode();
-        this.showStrongs(num, x, y, editor);
+        void this.showStrongs(num, x, y, editor);
       };
 
       const bodySimple = sdefEl.createDiv({ cls: "ss-sbdy-simple" });
       buildSimpleDom(bodySimple, def.definition); // dark text: the card is pale in every theme
       
       const bodyAdvanced = sdefEl.createDiv({ cls: "ss-sbdy-advanced" });
-      bodyAdvanced.style.display = isDefAdvanced() ? "block" : "none";
+      setStyle(bodyAdvanced, "display", isDefAdvanced() ? "block" : "none");
       buildAdvancedDefinition(bodyAdvanced, def.definition, callbacks);
       
-      bodySimple.style.display = isDefAdvanced() ? "none" : "block";
+      setStyle(bodySimple, "display", isDefAdvanced() ? "none" : "block");
       
       // ── Scholar Mode Morphology Breakdown ──────────────────────────────────
       if (morph && this.settings.morphology.enabled) {
-        const mDetail = parseMorph(morph);
-        if (mDetail) {
-          const mWrap = sdefEl.createDiv({ cls: "ss-morph-wrap" });
-          mWrap.style.cssText = `margin:10px 0; padding:10px; background:rgba(255,255,255,.6); border-radius:6px; border:1px solid ${this.PM}66; position:relative; overflow:hidden;`;
-          
-          // Technical Row
-          const techRow = mWrap.createDiv({ text: mDetail.techLine });
-          techRow.style.cssText = `font-size:10px; font-weight:700; color:${this.PX}; margin-bottom:4px; font-variant:all-small-caps;`;
-          
-          // Plain English Row (Simple Mode)
-          const plainRow = mWrap.createDiv({ text: mDetail.plainLine });
-          plainRow.style.cssText = `font-size:11px; color:#2a2838; line-height:1.4; font-style:italic;`;
-
-          // Teaching Note (if significant)
-          if (mDetail.note && this.settings.morphology.showTeachingNotes) {
-            const noteBox = mWrap.createDiv();
-            noteBox.style.cssText = `margin-top:8px; padding-top:8px; border-top:1px dashed ${this.PM}44; font-size:10.5px; color:#3d3a4f; line-height:1.4;`;
-            noteBox.innerHTML = `<span style="color:${this.PX}; font-weight:700; margin-right:4px;">💡</span> ${mDetail.note}`;
-          }
-        }
+        // Grammar at the reader's depth (Settings → Word study → Grammar depth)
+        const gramEl = sdefEl.createDiv({ cls: "ss-morph-wrap" });
+        renderGrammar(gramEl, morph, {
+          level: this.settings.morphology.grammarLevel ?? "learner",
+          gloss: undefined,
+          showNotes: this.settings.morphology.showTeachingNotes,
+          accent: this.PX,
+          tint: this.PM,
+          onLevelChange: (level) => { this.settings.morphology.grammarLevel = level; void this.saveSettings(); },
+        });
       }
 
-      this.q<HTMLElement>(".ss-text")!.style.display = "none";
+      fixStyle(this.q<HTMLElement>(".ss-text"), "ss-s-display__none");
     } else {
       this.q<HTMLElement>(".ss-text")!.textContent = "Could not find a definition for this record.";
     }
@@ -517,15 +499,15 @@ export class ScriptureTooltip {
 
     if (vw < 600) {
       const cardW = Math.min(W, vw - margin * 2);
-      this.el.style.width     = `${cardW}px`;
-      this.el.style.left      = `${Math.round((vw - cardW) / 2)}px`;
-      this.el.style.top       = `${Math.round(vh * 0.18)}px`;
-      this.el.style.bottom    = "auto";
-      this.el.style.maxHeight = `${vh - Math.round(vh * 0.18) - margin}px`;
+      setStyle(this.el, "width", `${cardW}px`);
+      setStyle(this.el, "left", `${Math.round((vw - cardW) / 2)}px`);
+      setStyle(this.el, "top", `${Math.round(vh * 0.18)}px`);
+      fixStyle(this.el, "ss-s-bottom__auto");
+      setStyle(this.el, "max-height", `${vh - Math.round(vh * 0.18) - margin}px`);
       return;
     }
 
-    this.el.style.width = `${W}px`;
+    setStyle(this.el, "width", `${W}px`);
 
     let left = x + 14;
     if (left + W > vw - margin) left = x - W - 14;
@@ -543,10 +525,10 @@ export class ScriptureTooltip {
     top = Math.max(margin, top);
     maxH = vh - top - margin;
 
-    this.el.style.left      = `${left}px`;
-    this.el.style.top       = `${top}px`;
-    this.el.style.bottom    = "auto";
-    this.el.style.maxHeight = `${maxH}px`;
+    setStyle(this.el, "left", `${left}px`);
+    setStyle(this.el, "top", `${top}px`);
+    fixStyle(this.el, "ss-s-bottom__auto");
+    setStyle(this.el, "max-height", `${maxH}px`);
   }
 
   // ── Interlinear ───────────────────────────────────────────────
@@ -574,7 +556,7 @@ export class ScriptureTooltip {
       } else {
         this.updateIntBtn();
         this.syncEmbedBtnLabel();
-        this.openInterlinear(ref);
+        void this.openInterlinear(ref);
       }
     };
   }
@@ -586,15 +568,15 @@ export class ScriptureTooltip {
 
     if (this.interlinearState !== "off") {
       btn.textContent = this.interlinearState === "MT" ? "\u05d0" : "\u03b1";
-      btn.style.background = this.P;
-      btn.style.color       = this.PL;
-      btn.style.borderColor = this.P;
+      setStyle(btn, "background", this.P);
+      setStyle(btn, "color", this.PL);
+      setStyle(btn, "border-color", this.P);
     } else {
       // "off" uses current book
       btn.textContent = this.isOT ? "\u05d0" : "\u03b1";
-      btn.style.background  = "transparent";
-      btn.style.color = this.P;
-      btn.style.borderColor = this.PM;
+      fixStyle(btn, "ss-s-background__transparent");
+      setStyle(btn, "color", this.P);
+      setStyle(btn, "border-color", this.PM);
     }
   }
 
@@ -604,23 +586,23 @@ export class ScriptureTooltip {
     const grid       = this.q<HTMLElement>(".ss-grid")!;
     const sdef       = this.q<HTMLElement>(".ss-sdef")!;
 
-    versePanel.style.display = "none";
-    intPanel.style.display   = "flex";
-    sdef.style.display       = "none";
-    grid.innerHTML = `<div style="padding:14px;font-size:12px;color:var(--text-muted);width:100%;text-align:center;">Loading…</div>`;
+    fixStyle(versePanel, "ss-s-display__none");
+    fixStyle(intPanel, "ss-s-display__flex");
+    fixStyle(sdef, "ss-s-display__none");
+    setHtml(grid, `<div style="padding:14px;font-size:calc(12px * var(--ss-ui-scale, 1));color:var(--text-muted);width:100%;text-align:center;">Loading…</div>`);
 
     const lang  = this.interlinearState === "MT" ? "hebrew" : "greek";
     const version = this.interlinearState === "LXX" ? "LXX" : this.settings.primaryTranslation;
     const words = await fetchInterlinear(ref, lang === "greek" ? "greek" : "hebrew", version);
     if (this.currentRef !== ref || this.interlinearState === "off") return;
-    grid.innerHTML = "";
+    grid.empty();
 
     if (!words.length) {
       clearActiveInterlinear();
-      grid.innerHTML = `<div style="padding:14px;font-size:12px;color:var(--text-muted);width:100%;text-align:center;">
+      setHtml(grid, `<div style="padding:14px;font-size:calc(12px * var(--ss-ui-scale, 1));color:var(--text-muted);width:100%;text-align:center;">
         No interlinear data for this verse.<br>
-        <span style="font-size:10px;opacity:.7;">Requires internet connection.</span>
-      </div>`;
+        <span style="font-size:calc(10px * var(--ss-ui-scale, 1));opacity:.7;">Requires internet connection.</span>
+      </div>`);
       return;
     }
 
@@ -639,13 +621,7 @@ export class ScriptureTooltip {
     const isHeb = word.language === "hebrew";
     const card  = document.createElement("div");
 
-    card.style.cssText = `
-      text-align:center; background:var(--background-secondary);
-      border-radius:5px; padding:4px 6px; min-width:44px; max-width:84px;
-      border:1px solid var(--background-modifier-border);
-      cursor:pointer; display:flex; flex-direction:column; gap:1px;
-      transition:border-color 0.15s, background 0.15s, box-shadow 0.15s;
-    `;
+    setFixedStyles(card, "ss-s-text-align__center", "ss-s-background__var-background-secondary", "ss-s-border-radius__5px", "ss-s-padding__4px-6px", "ss-s-min-width__44px", "ss-s-max-width__84px", "ss-s-border__1px-solid-var-backgr-09707f", "ss-s-cursor__pointer", "ss-s-display__flex", "ss-s-flex-direction__column", "ss-s-gap__1px", "ss-s-transition__border-color-0-15s-b-454588");
 
     const showTranslit = this.settings.display.cardShowTranslit !== false;
 
@@ -653,46 +629,42 @@ export class ScriptureTooltip {
       const el = document.createElement("div");
       el.className = "ss-tc-eng";
       el.textContent = word.english;
-      el.style.cssText = `font-size:10px; color:var(--text-normal); margin-bottom:1px;
-        white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
-        transition:color 0.15s;`;
+      setFixedStyles(el, "ss-s-font-size__10px", "ss-s-color__var-text-normal", "ss-s-margin-bottom__1px", "ss-s-white-space__nowrap", "ss-s-overflow__hidden", "ss-s-text-overflow__ellipsis", "ss-s-transition__color-0-15s");
       card.appendChild(el);
     }
 
     const origEl = document.createElement("div");
     origEl.className = "ss-tc-orig";
     origEl.textContent = word.original;
-    origEl.style.cssText = `
+    setStyleText(origEl, `
       font-size:${isHeb ? "14px" : "12px"};
       color:${this.PM}; font-style:${isHeb ? "normal" : "italic"};
       direction:${isHeb ? "rtl" : "ltr"};
       font-family:${isHeb ? "Georgia,serif" : "inherit"};
       margin-bottom:${showTranslit && word.transliteration ? "1px" : "0"};
       transition:color 0.15s;
-    `;
+    `);
     card.appendChild(origEl);
 
     if (showTranslit && word.transliteration) {
       const el = document.createElement("div");
       el.className = "ss-tc-translit";
       el.textContent = word.transliteration;
-      el.style.cssText = `font-size:8px; color:var(--text-muted); font-style:normal;
-        white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
-        opacity:0.8; transition:color 0.15s;`;
+      setFixedStyles(el, "ss-s-font-size__8px", "ss-s-color__var-text-muted", "ss-s-font-style__normal", "ss-s-white-space__nowrap", "ss-s-overflow__hidden", "ss-s-text-overflow__ellipsis", "ss-s-opacity__0-8", "ss-s-transition__color-0-15s");
       card.appendChild(el);
     }
 
     if (word.strongsNum) {
       // Keep dataset.s so click-for-definition always works regardless of visibility
       card.dataset.s = word.strongsNum;
-      card.title     = word.strongsNum;
+      setTooltip(card, word.strongsNum);
 
       if (this.settings.display.cardShowStrongs !== false) {
         const snEl = document.createElement("div");
         snEl.className = "ss-tc-snum";
         snEl.textContent = word.strongsNum;
-        snEl.style.cssText = `font-size:8px; color:${this.PM}; font-weight:700;
-          opacity:0.75; transition:color 0.15s;`;
+        setStyleText(snEl, `font-size:calc(8px * var(--ss-ui-scale, 1)); color:${this.PM}; font-weight:700;
+          opacity:0.75; transition:color 0.15s;`);
         card.appendChild(snEl);
       }
     }
@@ -701,9 +673,13 @@ export class ScriptureTooltip {
       if (this.settings.morphology.enabled) {
         const mEl = document.createElement("div");
         mEl.className = "ss-tc-morph";
-        mEl.textContent = word.morph;
-        mEl.style.cssText = `font-size:8px; color:${this.PM}; font-weight:700;
-          opacity:0.8; transition:color 0.15s; margin-top:1px;`;
+        // Beginner depth labels the tile in everyday words ("doing word"); otherwise the code.
+        const beginnerLabel = this.settings.morphology.grammarLevel === "beginner" ? tileLabel(word.morph) : null;
+        mEl.textContent = beginnerLabel ?? word.morph;
+        const reading = readGrammar(word.morph, word.english);
+        if (reading) setTooltip(mEl, scholarLine(reading));
+        setStyleText(mEl, `font-size:calc(8px * var(--ss-ui-scale, 1)); color:${this.PM}; font-weight:700;
+          opacity:0.8; transition:color 0.15s; margin-top:1px;`);
         card.appendChild(mEl);
       }
     }
@@ -711,14 +687,14 @@ export class ScriptureTooltip {
     // ── Hover ───────────────────────────────────────────────────────────
     card.addEventListener("mouseenter", () => {
       if (this.activeTooltipCard === card) return; // already selected
-      card.style.borderColor = this.P;
-      card.style.background = this.P;
-      card.style.boxShadow   = `0 2px 8px ${this.P}55`;
-      card.querySelector<HTMLElement>(".ss-tc-eng")?.style.setProperty("color", this.PV);
-      card.querySelector<HTMLElement>(".ss-tc-orig")?.style.setProperty("color", this.PV);  // PV = dark for bright fills, white for dark
-      card.querySelector<HTMLElement>(".ss-tc-translit")?.style.setProperty("color", this.PV === "#ffffff" ? "rgba(255,255,255,0.7)" : "rgba(0,0,0,0.5)");
-      card.querySelector<HTMLElement>(".ss-tc-morph")?.style.setProperty("color", this.PV === "#ffffff" ? "rgba(255,255,255,0.7)" : "rgba(0,0,0,0.5)");
-      card.querySelector<HTMLElement>(".ss-tc-snum")?.style.setProperty("color", this.PV === "#ffffff" ? "rgba(255,255,255,0.55)" : "rgba(0,0,0,0.4)");
+      setStyle(card, "border-color", this.P);
+      setStyle(card, "background", this.P);
+      setStyle(card, "box-shadow", `0 2px 8px ${this.P}55`);
+      setStyle(card.querySelector<HTMLElement>(".ss-tc-eng"), "color", this.PV);
+      setStyle(card.querySelector<HTMLElement>(".ss-tc-orig"), "color", this.PV);  // PV = dark for bright fills, white for dark
+      setStyle(card.querySelector<HTMLElement>(".ss-tc-translit"), "color", this.PV === "#ffffff" ? "rgba(255,255,255,0.7)" : "rgba(0,0,0,0.5)");
+      setStyle(card.querySelector<HTMLElement>(".ss-tc-morph"), "color", this.PV === "#ffffff" ? "rgba(255,255,255,0.7)" : "rgba(0,0,0,0.5)");
+      setStyle(card.querySelector<HTMLElement>(".ss-tc-snum"), "color", this.PV === "#ffffff" ? "rgba(255,255,255,0.55)" : "rgba(0,0,0,0.4)");
     });
     card.addEventListener("mouseleave", () => {
       if (this.activeTooltipCard === card) return; // keep selected state
@@ -726,54 +702,35 @@ export class ScriptureTooltip {
     });
 
     // ── Click ───────────────────────────────────────────────────────────
+    makeKeyboardClickable(card);
     card.addEventListener("click", (e) => {
       e.stopPropagation();
       if (!word.strongsNum) return;
 
-      // Inject spring keyframes once
-      if (!document.getElementById("ss-tooltip-card-kf")) {
-        const s = document.createElement("style");
-        s.id = "ss-tooltip-card-kf";
-        s.textContent = `
-          @keyframes ss-tc-select {
-            0%  { transform:scale(1); }
-            35% { transform:scale(1.09); }
-            60% { transform:scale(0.95); }
-            80% { transform:scale(1.04); }
-            100%{ transform:scale(1); }
-          }
-          @keyframes ss-tc-deselect {
-            0%  { transform:scale(1); }
-            40% { transform:scale(0.95); }
-            100%{ transform:scale(1); }
-          }
-        `;
-        document.head.appendChild(s);
-      }
 
       // Toggle off if same card clicked again
-      if (this.activeTooltipCard === card && sdef.style.display !== "none") {
+      if (this.activeTooltipCard === card && styleOf(sdef, "display") !== "none") {
         this.activeTooltipCard = null;
-        card.style.animation = "none"; void card.offsetWidth;
-        card.style.animation = "ss-tc-deselect 0.24s cubic-bezier(0.34,1.56,0.64,1) forwards";
+        fixStyle(card, "ss-s-animation__none"); void card.offsetWidth;
+        fixStyle(card, "ss-s-animation__ss-tc-deselect-0-24s-840bc6");
         this.resetTooltipCard(card);
-        sdef.style.display = "none";
+        fixStyle(sdef, "ss-s-display__none");
         return;
       }
 
       // Deselect previous
       if (this.activeTooltipCard && this.activeTooltipCard !== card) {
         const prev = this.activeTooltipCard;
-        prev.style.animation = "none"; void prev.offsetWidth;
-        prev.style.animation = "ss-tc-deselect 0.22s cubic-bezier(0.34,1.56,0.64,1) forwards";
+        fixStyle(prev, "ss-s-animation__none"); void prev.offsetWidth;
+        fixStyle(prev, "ss-s-animation__ss-tc-deselect-0-22s-ffe0dd");
         this.resetTooltipCard(prev);
       }
 
       this.activeTooltipCard = card;
-      card.style.animation = "none"; void card.offsetWidth;
-      card.style.animation = "ss-tc-select 0.38s cubic-bezier(0.34,1.56,0.64,1) forwards";
+      fixStyle(card, "ss-s-animation__none"); void card.offsetWidth;
+      fixStyle(card, "ss-s-animation__ss-tc-select-0-38s-c-6230d4");
       this.selectTooltipCard(card);
-      this.showStrongsPopup(word.strongsNum, word.morph);
+      void this.showStrongsPopup(word.strongsNum, word.morph, word.english);
     });
 
     return card;
@@ -782,28 +739,28 @@ export class ScriptureTooltip {
   // ── Card color helpers (mirrors panel resetCardColors / selectCardColors) ──
 
   private resetTooltipCard(card: HTMLElement): void {
-    card.style.borderColor = "var(--background-modifier-border)";
-    card.style.background  = "var(--background-secondary)";
-    card.style.boxShadow   = "none";
-    card.querySelector<HTMLElement>(".ss-tc-eng")?.style.setProperty("color", "var(--text-normal)");
-    card.querySelector<HTMLElement>(".ss-tc-orig")?.style.setProperty("color", this.PM);
-    card.querySelector<HTMLElement>(".ss-tc-translit")?.style.setProperty("color", "var(--text-muted)");
-    card.querySelector<HTMLElement>(".ss-tc-snum")?.style.setProperty("color", this.PM);
+    fixStyle(card, "ss-s-border-color__var-background-modif-790e7b");
+    fixStyle(card, "ss-s-background__var-background-secondary");
+    fixStyle(card, "ss-s-box-shadow__none");
+    fixStyle(card.querySelector<HTMLElement>(".ss-tc-eng"), "ss-s-color__var-text-normal");
+    setStyle(card.querySelector<HTMLElement>(".ss-tc-orig"), "color", this.PM);
+    fixStyle(card.querySelector<HTMLElement>(".ss-tc-translit"), "ss-s-color__var-text-muted");
+    setStyle(card.querySelector<HTMLElement>(".ss-tc-snum"), "color", this.PM);
   }
 
   private selectTooltipCard(card: HTMLElement): void {
-    card.style.borderColor = this.P;
-    card.style.background = this.PL;
-    card.style.boxShadow   = `0 2px 10px ${this.P}33`;
+    setStyle(card, "border-color", this.P);
+    setStyle(card, "background", this.PL);
+    setStyle(card, "box-shadow", `0 2px 10px ${this.P}33`);
     // PL is a light tint — use PX (contrast-safe dark accent) so text is readable
-    card.querySelector<HTMLElement>(".ss-tc-eng")?.style.setProperty("color", "#1a1a1a");
-    card.querySelector<HTMLElement>(".ss-tc-orig")?.style.setProperty("color", this.PX);
-    card.querySelector<HTMLElement>(".ss-tc-translit")?.style.setProperty("color", "#666");
-    card.querySelector<HTMLElement>(".ss-tc-snum")?.style.setProperty("color", this.PX);
-    card.querySelector<HTMLElement>(".ss-tc-morph")?.style.setProperty("color", this.PX);  // morph tag
+    fixStyle(card.querySelector<HTMLElement>(".ss-tc-eng"), "ss-s-color__1a1a1a");
+    setStyle(card.querySelector<HTMLElement>(".ss-tc-orig"), "color", this.PX);
+    fixStyle(card.querySelector<HTMLElement>(".ss-tc-translit"), "ss-s-color__666");
+    setStyle(card.querySelector<HTMLElement>(".ss-tc-snum"), "color", this.PX);
+    setStyle(card.querySelector<HTMLElement>(".ss-tc-morph"), "color", this.PX);  // morph tag
   }
 
-  private async showStrongsPopup(num: string, morphCode?: string): Promise<void> {
+  private async showStrongsPopup(num: string, morphCode?: string, gloss?: string): Promise<void> {
     const sdef        = this.q<HTMLElement>(".ss-sdef")!;
     const shdr        = this.q<HTMLElement>(".ss-shdr")!;
     const speakerWrap = this.q<HTMLElement>(".ss-speaker-wrap")!;
@@ -811,11 +768,11 @@ export class ScriptureTooltip {
     const advanced    = this.q<HTMLElement>(".ss-sbdy-advanced")!;
     const toggle      = this.q<HTMLElement>(".ss-def-toggle")!;
 
-    sdef.style.display  = "block";
+    fixStyle(sdef, "ss-s-display__block");
     shdr.textContent    = `${num} · loading…`;
-    simple.innerHTML    = "";
-    advanced.innerHTML  = "";
-    if (speakerWrap) speakerWrap.innerHTML = "";
+    simple.empty();
+    advanced.empty();
+    if (speakerWrap) speakerWrap.empty();
 
     const callbacks: DefCallbacks = {
       onVerseRef: (rawRef) => {
@@ -828,12 +785,12 @@ export class ScriptureTooltip {
                 const view = leaves[0].view as any;
                 view.pendingStrongsHighlight = num;
                 view.setRef(parsed[0], this._lastEditor);
-                this.app.workspace.revealLeaf(leaves[0]);
+                void this.app.workspace.revealLeaf(leaves[0]);
                 this.hide();
             } else {
                 // Fallback: Show within the tooltip
                 const rect = this.el.getBoundingClientRect();
-                this.show(parsed[0], rect.left, rect.top, this._lastEditor!);
+                void this.show(parsed[0], rect.left, rect.top, this._lastEditor!);
             }
         }
       },
@@ -843,10 +800,10 @@ export class ScriptureTooltip {
               const view = leaves[0].view as any;
               view.searchInput.value = n;
               view.runSearch();
-              this.app.workspace.revealLeaf(leaves[0]);
+              void this.app.workspace.revealLeaf(leaves[0]);
               this.hide();
           } else {
-              this.showStrongsPopup(n);
+              void this.showStrongsPopup(n);
           }
       },
       getVerseText: (rawRef) => {
@@ -862,26 +819,19 @@ export class ScriptureTooltip {
 
     if (def) {
       const phonetic = def.phonetic ? ` /${def.phonetic}/` : "";
-      shdr.innerHTML = `<span class="ss-snum-link" style="cursor:pointer;text-decoration:underline;text-underline-offset:2px;" title="Search ${def.number}">${def.number}</span> <span style="opacity:0.6;">·</span> <span style="font-size:12px;">${def.original}</span> <span style="opacity:0.6;">·</span> ${def.transliteration + phonetic}`;
+      setHtml(shdr, `<span class="ss-snum-link" style="cursor:pointer;text-decoration:underline;text-underline-offset:2px;" title="Search ${def.number}">${def.number}</span> <span style="opacity:0.6;">·</span> <span style="font-size:calc(12px * var(--ss-ui-scale, 1));">${def.original}</span> <span style="opacity:0.6;">·</span> ${def.transliteration + phonetic}`);
       
       if (morphCode && this.settings.morphology.enabled) {
-        const mDetail = parseMorph(morphCode);
-        if (mDetail) {
-          const mWrap = simple.createDiv({ cls: "ss-morph-wrap" });
-          mWrap.style.cssText = `margin:10px 0; padding:10px; background:rgba(255,255,255,.6); border-radius:6px; border:1px solid ${this.PM}66; position:relative; overflow:hidden;`;
-          
-          const techRow = mWrap.createDiv({ text: mDetail.techLine });
-          techRow.style.cssText = `font-size:10px; font-weight:700; color:${this.PX}; margin-bottom:4px; font-variant:all-small-caps;`;
-          
-          const plainRow = mWrap.createDiv({ text: mDetail.plainLine });
-          plainRow.style.cssText = `font-size:11px; color:#2a2838; line-height:1.4; font-style:italic;`;
-
-          if (mDetail.note && this.settings.morphology.showTeachingNotes) {
-            const noteBox = mWrap.createDiv();
-            noteBox.style.cssText = `margin-top:8px; padding-top:8px; border-top:1px dashed ${this.PM}44; font-size:10.5px; color:#3d3a4f; line-height:1.4;`;
-            noteBox.innerHTML = `<span style="color:${this.PX}; font-weight:700; margin-right:4px;">💡</span> ${mDetail.note}`;
-          }
-        }
+        // Grammar at the reader's depth (Settings → Word study → Grammar depth)
+        const gramEl = simple.createDiv({ cls: "ss-morph-wrap" });
+        renderGrammar(gramEl, morphCode, {
+          level: this.settings.morphology.grammarLevel ?? "learner",
+          gloss: gloss,
+          showNotes: this.settings.morphology.showTeachingNotes,
+          accent: this.PX,
+          tint: this.PM,
+          onLevelChange: (level) => { this.settings.morphology.grammarLevel = level; void this.saveSettings(); },
+        });
       }
 
       const link = shdr.querySelector(".ss-snum-link") as HTMLElement;
@@ -893,7 +843,7 @@ export class ScriptureTooltip {
               const view = leaves[0].view as any;
               view.searchInput.value = def.number;
               view.runSearch();
-              this.app.workspace.revealLeaf(leaves[0]);
+              void this.app.workspace.revealLeaf(leaves[0]);
               this.hide();
           }
         });
@@ -906,11 +856,11 @@ export class ScriptureTooltip {
       // Append below the grammar box (setting textContent here used to erase it), in the card's
       // own dark text: plain text inherited the theme's light colour, unreadable on the pale card.
       buildSimpleDom(simple.createDiv(), def.definition);
-      advanced.innerHTML = "";
+      advanced.empty();
       buildAdvancedDefinition(advanced, def.definition, callbacks);
     } else {
       shdr.textContent   = num;
-      simple.createDiv({ text: "Definition unavailable." }).style.color = "#1a1a2e";
+      fixStyle(simple.createDiv({ text: "Definition unavailable." }), "ss-s-color__1a1a2e");
     }
 
     this.applyDefMode(simple, advanced, toggle);
@@ -931,12 +881,12 @@ export class ScriptureTooltip {
     simple: HTMLElement, advanced: HTMLElement, toggle: HTMLElement
   ): void {
     if (isDefAdvanced()) {
-      simple.style.display   = "none";
-      advanced.style.display = "block";
+      fixStyle(simple, "ss-s-display__none");
+      fixStyle(advanced, "ss-s-display__block");
       toggle.textContent     = "advanced";
     } else {
-      simple.style.display   = "block";
-      advanced.style.display = "none";
+      fixStyle(simple, "ss-s-display__block");
+      fixStyle(advanced, "ss-s-display__none");
       toggle.textContent     = "simple";
     }
   }
@@ -944,16 +894,16 @@ export class ScriptureTooltip {
   private resetToVersePanel(): void {
     const v = this.q<HTMLElement>(".ss-verse-panel");
     const i = this.q<HTMLElement>(".ss-int-panel");
-    if (v) v.style.display = "flex";
-    if (i) i.style.display = "none";
+    if (v) fixStyle(v, "ss-s-display__flex");
+    if (i) fixStyle(i, "ss-s-display__none");
   }
 
   // ── Cross-reference chips ─────────────────────────────────────
 
   private renderCrossRefChips(ref: ScriptureRef, editor: Editor): void {
     const xrefEl = this.q<HTMLElement>(".ss-xref")!;
-    xrefEl.innerHTML = "";
-    xrefEl.style.display = "none";
+    xrefEl.empty();
+    fixStyle(xrefEl, "ss-s-display__none");
 
     if (!isCrossRefLoaded()) return;
     const all = getCrossRefs(ref);
@@ -961,33 +911,34 @@ export class ScriptureTooltip {
 
     // Show up to 3 chips — compact, no full previews
     const toShow = all.slice(0, 3);
-    xrefEl.style.display = "flex";
+    fixStyle(xrefEl, "ss-s-display__flex");
 
     for (const refStr of toShow) {
       const chip = document.createElement("span");
       chip.textContent = refStr;
       const chipColor = getRefBookColor(refStr);
-      chip.style.cssText = `
+      setStyleText(chip, `
         display:inline-block; padding:2px 7px;
-        font-size:10px; font-weight:700; color:${chipColor};
+        font-size:calc(10px * var(--ss-ui-scale, 1)); font-weight:700; color:${chipColor};
         background:var(--background-secondary); border:1px solid ${chipColor}44;
         border-radius:10px; cursor:pointer; white-space:nowrap;
         transition:background 0.1s, border-color 0.1s;
-      `;
+      `);
       chip.addEventListener("mouseenter", () => {
-        chip.style.background = `${chipColor}11`;
-        chip.style.borderColor = chipColor;
+        setStyle(chip, "background", `${chipColor}11`);
+        setStyle(chip, "border-color", chipColor);
       });
       chip.addEventListener("mouseleave", () => {
-        chip.style.background = "var(--background-secondary)";
-        chip.style.borderColor = `${chipColor}44`;
+        fixStyle(chip, "ss-s-background__var-background-secondary");
+        setStyle(chip, "border-color", `${chipColor}44`);
       });
+      makeKeyboardClickable(chip);
       chip.addEventListener("click", (e) => {
         e.stopPropagation();
         const parsed = parseScriptureRefs(refStr);
         if (!parsed.length) return;
         const rect = this.el.getBoundingClientRect();
-        this.show(parsed[0], rect.left, rect.top, editor);
+        void this.show(parsed[0], rect.left, rect.top, editor);
       });
       xrefEl.appendChild(chip);
     }
@@ -998,17 +949,17 @@ export class ScriptureTooltip {
   private wireVersion(ref: ScriptureRef, editor: Editor, verLbl: HTMLElement): void {
     const dd  = this.q<HTMLElement>(".ss-ver-dd")!;
     const btn = this.q<HTMLElement>(".ss-ver-btn")!;
-    dd.innerHTML = "";
+    dd.empty();
 
     btn.onclick = (e) => {
       e.stopPropagation();
-      const open = dd.style.display !== "none";
+      const open = styleOf(dd, "display") !== "none";
       this.closeDropdowns();
-      if (!open) dd.style.display = "block";
+      if (!open) fixStyle(dd, "ss-s-display__block");
     };
 
-    fillVersionMenu(dd, this.settings.primaryTranslation, async (id) => {
-      dd.style.display = "none";
+    fillVersionMenu(dd, this.settings.primaryTranslation, (id) => { void (async () => {
+      fixStyle(dd, "ss-s-display__none");
       this.settings.primaryTranslation = id;
       await this.saveSettings();
       const t = this.q<HTMLElement>(".ss-text")!;
@@ -1018,7 +969,7 @@ export class ScriptureTooltip {
       renderPassage(t, verse.formattedText ?? verse.text);
       verLbl.textContent = verse.version; // what loaded, not what was asked for
       this.q<HTMLElement>(".ss-src")!.textContent = sourceLabel(verse);
-    }, () => this.currentRef);
+    })(); }, () => this.currentRef);
   }
 
   // ── Embed buttons ─────────────────────────────────────────────
@@ -1044,17 +995,17 @@ export class ScriptureTooltip {
 
     caret.onclick = (e) => {
       e.stopPropagation();
-      const open = dd.style.display !== "none";
+      const open = styleOf(dd, "display") !== "none";
       this.closeDropdowns();
-      if (!open) dd.style.display = "block";
+      if (!open) fixStyle(dd, "ss-s-display__block");
     };
 
     this.el.querySelectorAll<HTMLElement>(".ss-eopt").forEach(opt => {
-      opt.onmouseenter = () => (opt.style.background = "var(--background-modifier-hover)");
-      opt.onmouseleave = () => (opt.style.background = "");
+      opt.onmouseenter = () => (fixStyle(opt, "ss-s-background__var-background-modif-e505cc"));
+      opt.onmouseleave = () => (clearStyle(opt, "background"));
       opt.onclick = async (e) => {
         e.stopPropagation();
-        dd.style.display = "none";
+        fixStyle(dd, "ss-s-display__none");
         // Dropdown always embeds verse text, regardless of interlinear state
         const style = opt.dataset.style as EmbedStyle;
         setGlobalEmbedStyle(style, this.settings, this.saveSettings);
@@ -1073,7 +1024,7 @@ export class ScriptureTooltip {
 
   private closeDropdowns(): void {
     this.el.querySelectorAll<HTMLElement>(".ss-ver-dd,.ss-emb-dd")
-      .forEach(d => (d.style.display = "none"));
+      .forEach(d => (fixStyle(d, "ss-s-display__none")));
   }
 
   // ── Helpers ───────────────────────────────────────────────────
@@ -1116,16 +1067,16 @@ export class ScriptureTooltip {
     const defToggle = this.q<HTMLElement>(".ss-def-toggle");
 
     if (verBtn) {
-      verBtn.style.background = this.P;
-      verBtn.style.color = this.PV;
+      setStyle(verBtn, "background", this.P);
+      setStyle(verBtn, "color", this.PV);
     }
     if (embBtn) {
-      embBtn.style.background = this.P;
-      embBtn.style.color = this.PV;
+      setStyle(embBtn, "background", this.P);
+      setStyle(embBtn, "color", this.PV);
     }
     if (embCaret) {
-      embCaret.style.background = this.P;
-      embCaret.style.color = this.PV;
+      setStyle(embCaret, "background", this.P);
+      setStyle(embCaret, "color", this.PV);
       embCaret.style.borderLeft = `1px solid ${this.PM}`;
     }
     if (intBtn) {
@@ -1133,11 +1084,11 @@ export class ScriptureTooltip {
       this.updateIntBtn();
     }
     if (sdef) {
-      sdef.style.background = this.PL;
-      sdef.style.border = `1px solid ${this.PM}`;
+      setStyle(sdef, "background", this.PL);
+      setStyle(sdef, "border", `1px solid ${this.PM}`);
     }
-    if (shdr) shdr.style.color = this.PX;
-    if (defToggle) defToggle.style.color = this.PX;
+    if (shdr) setStyle(shdr, "color", this.PX);
+    if (defToggle) setStyle(defToggle, "color", this.PX);
   }
 
   scheduleHide(ms = this.card?.isVisible() ? 120 : 400): void {
@@ -1151,7 +1102,7 @@ export class ScriptureTooltip {
 
   hide(): void {
     this.currentRef = null;
-    this.el.style.display = "none";
+    fixStyle(this.el, "ss-s-display__none");
     this.card?.hide();
     this.closeDropdowns();
     clearCachedCursorOffset();

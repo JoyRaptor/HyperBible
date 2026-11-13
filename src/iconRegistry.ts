@@ -1,4 +1,4 @@
-// AUTO-GENERATED. Run 'node src/build-icons.js' to update.
+// AUTO-GENERATED. Run 'node scripts/build-icons.js' to update.
 
 export function getIcon(name: string, size: number = 24): string {
   switch(name) {

@@ -1,3 +1,4 @@
+import { fixStyle, setFixedStyles, clearStyle, setStyleText } from "./styleClasses";
 import { TRANSLATIONS, EXTERNAL_TRANSLATIONS, VERSION_CODES } from "./settings";
 import { ScriptureRef, refToUrlParam } from "./parser";
 
@@ -12,24 +13,24 @@ export function fillVersionMenu(
   onPick: (id: string) => void,
   currentRef: () => ScriptureRef | null,
 ): void {
-  dd.innerHTML = "";
-  dd.style.maxHeight = "60vh";
-  dd.style.overflowY = "auto";
-  dd.style.minWidth = "210px";
+  dd.empty();
+  fixStyle(dd, "ss-s-max-height__60vh");
+  fixStyle(dd, "ss-s-overflow-y__auto");
+  fixStyle(dd, "ss-s-min-width__210px");
 
   const heading = (text: string) => {
     const h = dd.createDiv({ text });
-    h.style.cssText = "padding:7px 12px 3px; font-size:9px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--text-faint);";
+    setFixedStyles(h, "ss-s-padding__7px-12px-3px", "ss-s-font-size__9px", "ss-s-font-weight__800", "ss-s-letter-spacing__08em", "ss-s-text-transform__uppercase", "ss-s-color__var-text-faint");
   };
   const item = (id: string, sub: string, selected: boolean, onClick: () => void, title = "") => {
     const row = dd.createDiv();
-    row.style.cssText = `display:flex; align-items:baseline; gap:8px; padding:6px 12px; cursor:pointer; font-size:12px;
-      color:var(--text-normal); ${selected ? "font-weight:700; background:var(--background-modifier-hover);" : ""}`;
-    row.createSpan({ text: id }).style.cssText = "min-width:44px;";
-    row.createSpan({ text: sub }).style.cssText = "font-size:10.5px; color:var(--text-muted); white-space:nowrap;";
+    setStyleText(row, `display:flex; align-items:baseline; gap:8px; padding:6px 12px; cursor:pointer; font-size:calc(12px * var(--ss-ui-scale, 1));
+      color:var(--text-normal); ${selected ? "font-weight:700; background:var(--background-modifier-hover);" : ""}`);
+    setFixedStyles(row.createSpan({ text: id }), "ss-s-min-width__44px");
+    setFixedStyles(row.createSpan({ text: sub }), "ss-s-font-size__10-5px", "ss-s-color__var-text-muted", "ss-s-white-space__nowrap");
     if (title) row.title = title;
-    row.addEventListener("mouseenter", () => { if (!selected) row.style.background = "var(--background-modifier-hover)"; });
-    row.addEventListener("mouseleave", () => { if (!selected) row.style.background = ""; });
+    row.addEventListener("mouseenter", () => { if (!selected) fixStyle(row, "ss-s-background__var-background-modif-e505cc"); });
+    row.addEventListener("mouseleave", () => { if (!selected) clearStyle(row, "background"); });
     row.addEventListener("click", e => { e.stopPropagation(); onClick(); });
   };
 
@@ -48,7 +49,7 @@ export function fillVersionMenu(
       const ref = currentRef();
       const search = ref ? refToUrlParam(ref) : "John+3%3A16";
       window.open(`https://www.biblegateway.com/passage/?search=${search}&version=${VERSION_CODES[id] ?? id}`, "_blank", "noopener");
-      dd.style.display = "none";
+      fixStyle(dd, "ss-s-display__none");
     }, `${id} is copyrighted, so ScriptureScribe can't display it. Opens this passage on biblegateway.com.`);
   }
 }

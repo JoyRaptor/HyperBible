@@ -2,7 +2,7 @@ param([string]$Vault = 'C:\ObsidianBrain')
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
 $plugin = Join-Path $Vault '.obsidian\plugins\scripture-scribe'
-foreach ($file in @('main.js','semantic-runtime.js','styles.css')) {
+foreach ($file in @('main.js','manifest.json','styles.css')) {
   $source = Join-Path $project $file
   if (!(Test-Path -LiteralPath $source)) { throw "Missing build output: $source" }
 }
@@ -13,7 +13,7 @@ foreach ($folder in @('greek-books','hebrew-books','lxx-books','definitions','se
   New-Item -ItemType Directory -Path $target -Force | Out-Null
   Get-ChildItem -LiteralPath $source -File | Copy-Item -Destination $target -Force
 }
-foreach ($file in @('main.js','semantic-runtime.js','styles.css')) {
+foreach ($file in @('main.js','manifest.json','styles.css')) {
   Copy-Item -LiteralPath (Join-Path $project $file) -Destination $plugin -Force
 }
 foreach ($file in @('kjv-formatted.json','enoch-charles.json')) {

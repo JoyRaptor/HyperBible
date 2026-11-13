@@ -2,7 +2,7 @@
   "id": "scripture-scribe",
   "name": "ScriptureScribe",
   "version": "1.0.0",
-  "minAppVersion": "0.15.0",
+  "minAppVersion": "1.7.2",
   "description": "Bible study in your notes: hover any Bible verse, read the Bible with every verse your notes cite highlighted, and open the Greek and Hebrew with an interlinear and Strong's lexicon.",
   "author": "JoyRaptor",
   "authorUrl": "https://github.com/JoyRaptor",

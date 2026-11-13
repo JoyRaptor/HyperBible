@@ -194,7 +194,7 @@ async function buildIndex(
   await addStore(lxx);
 
   indexReady = true;
-  console.log(
+  console.debug(
     `ScriptureScribe: search index built — ${strongsIndex.size} Strong's entries,` +
     ` ${morphIndex.size} morph patterns`
   );
@@ -216,7 +216,7 @@ export function classifyQuery(raw: string): SearchMode {
   if (trimmed.toLowerCase().startsWith("semantic:")) return "semantic";
   if (trimmed.toLowerCase().startsWith("morph:"))    return "morph";
   if (/^[GgHh]\d+$/.test(trimmed)) return "strongs";
-  if (/[^\x00-\x7F]/.test(trimmed)) return "original";
+  if (/[\u0080-\uFFFF]/.test(trimmed)) return "original"; // any non-ASCII character
   // Boolean: contains AND / OR / + / | operators
   if (/\bAND\b|\bOR\b|\bNOT\b|\+|\|/.test(trimmed)) return "boolean";
   // Phrase: 3+ space-separated words (quoted or not)
@@ -292,7 +292,7 @@ export async function search(raw: string, limit = 200): Promise<{ results: Searc
       results = searchMorph(morphQuery, limit);
       return { results, mode };  // no semantic fallback for morph queries
     }
-    case "semantic":
+    case "semantic": {
       const sem = await semanticVerseSearch(query, limit, undefined, true);
       return {
         results: sem.map(s => ({
@@ -303,6 +303,7 @@ export async function search(raw: string, limit = 200): Promise<{ results: Searc
         })),
         mode
       };
+    }
   }
 
   // ── Fall-through to Semantic Search ─────────────────────────────────────

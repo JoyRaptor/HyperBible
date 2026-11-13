@@ -1,3 +1,6 @@
+import { fixStyle, setFixedStyles, clearStyle, setStyle, setStyleText } from "./styleClasses";
+import { setHtml } from "./dom";
+import { loadBundledFont } from "./fonts";
 import { fetchInterlinear } from "./interlinear";
 import { renderPassage } from "./textFormatting";
 /**
@@ -16,7 +19,7 @@ import { renderPassage } from "./textFormatting";
  * pulses it with a purple highlight that fades away.
  */
 
-import { App, MarkdownView } from "obsidian";
+import { App, MarkdownView, setTooltip } from "obsidian";
 import { BIBLE_BOOKS, BookMeta } from "./bibleData";
 import { getKJVData, getFormattedKJV } from "./fetcher";
 import { ScriptureScribeSettings, translationInfo } from "./settings";
@@ -61,21 +64,15 @@ export interface BiblePosition {
 
 // ── Ripple helper ─────────────────────────────────────────────────────────────
 function ripple(btn: HTMLElement, color: string = "#534AB7"): void {
-  if (!document.getElementById("ss-ripple-kf")) {
-    const s = document.createElement("style");
-    s.id = "ss-ripple-kf";
-    s.textContent = `@keyframes ss-ripple{0%{opacity:.55;transform:scale(.7)}100%{opacity:0;transform:scale(1.15)}}`;
-    document.head.appendChild(s);
-  }
   const r = document.createElement("span");
-  r.style.cssText = `
+  setStyleText(r, `
     position:absolute; inset:0; border-radius:inherit;
     background:${color}; opacity:0.55;
     animation:ss-ripple 0.35s ease forwards;
     pointer-events:none;
-  `;
-  btn.style.position = "relative";
-  btn.style.overflow = "hidden";
+  `);
+  fixStyle(btn, "ss-s-position__relative");
+  fixStyle(btn, "ss-s-overflow__hidden");
   btn.appendChild(r);
   setTimeout(() => r.remove(), 380);
 }
@@ -163,25 +160,8 @@ export class BibleModeView {
   }
 
   private updateDynamicStyles(): void {
-    let s = document.getElementById("ss-verse-flash-kf");
-    if (!s) {
-      s = document.createElement("style");
-      s.id = "ss-verse-flash-kf";
-      document.head.appendChild(s);
-    }
-    // The flash is a layer drawn over the verse (an inset shadow), never its background, so a
-    // note highlight stays put underneath: it brightens and settles back, with nothing popping in.
-    s.textContent = `
-      @keyframes ss-verse-flash {
-        0%   { box-shadow: inset 0 0 0 100vmax transparent, 0 0 0 0 transparent; }
-        18%  { box-shadow: inset 0 0 0 100vmax var(--ss-flash), 0 0 16px 2px ${this.P}99; }
-        100% { box-shadow: inset 0 0 0 100vmax transparent, 0 0 0 0 transparent; }
-      }
-      @keyframes ss-tap-flash {
-        0%   { box-shadow: inset 0 0 0 100vmax var(--ss-flash); }
-        100% { box-shadow: inset 0 0 0 100vmax transparent; }
-      }
-    `;
+    // The flash keyframes live in styles.css; they read the book color from this variable.
+    this.root?.style.setProperty("--ss-flash-glow", `${this.P}99`);
   }
 
   /** Called externally (e.g. settings change) to refresh the palette */
@@ -207,8 +187,8 @@ export class BibleModeView {
     const sameChapter = this.pos.bookId === bookId && this.pos.chapter === newChapter;
     this.pos = { bookId, chapter: newChapter };
     this.updatePalette();
-    if (this.extBookTitleEl) this.extBookTitleEl.style.color = this.P;
-    if (this.extChapterNumEl) this.extChapterNumEl.style.color = this.P;
+    if (this.extBookTitleEl) setStyle(this.extBookTitleEl, "color", this.P);
+    if (this.extChapterNumEl) setStyle(this.extChapterNumEl, "color", this.P);
 
     if (sameChapter && verseKey) {
       this.highlightVerse(verseKey, this.slides[1]);
@@ -235,15 +215,15 @@ export class BibleModeView {
       if (!notePaths.length) {
         // Clear any stale highlight from a previous index state
         if (span.dataset.vaultBg) {
-          span.style.background = "";
-          span.style.color = "var(--text-normal)";
+          clearStyle(span, "background");
+          fixStyle(span, "ss-s-color__var-text-normal");
           span.dataset.vaultBg = "";
         }
         return;
       }
       const style = buildVerseHighlightStyle(notePaths);
-      span.style.background = style.background;
-      span.style.color = getVaultHighlightTextColor();
+      setStyle(span, "background", style.background);
+      setStyle(span, "color", getVaultHighlightTextColor());
       span.dataset.vaultBg = style.background;
     });
   }
@@ -285,10 +265,7 @@ export class BibleModeView {
   // ── Build ─────────────────────────────────────────────────────────────────
 
   private build(): void {
-    this.root.style.cssText = `
-      display:flex; flex-direction:column; height:100%; overflow:hidden;
-      background:var(--background-primary);
-    `;
+    setFixedStyles(this.root, "ss-s-display__flex", "ss-s-flex-direction__column", "ss-s-height__100", "ss-s-overflow__hidden", "ss-s-background__var-background-primary");
     // No header here — readingPanel owns the single shared header bar
     this.buildNavContainer();
     this.buildCarousel();
@@ -313,24 +290,17 @@ export class BibleModeView {
   private updateHeader(): void {
     if (!this.extBookTitleEl || !this.extChapterNumEl) return;
 
-    // Inject Cinzel (stately inscriptions Roman font) once
-    if (!document.getElementById("ss-cinzel-font")) {
-      const link = document.createElement("link");
-      link.id = "ss-cinzel-font";
-      link.rel = "stylesheet";
-      link.href = "https://fonts.googleapis.com/css2?family=Cinzel:wght@700&display=swap";
-      document.head.appendChild(link);
-    }
+    void loadBundledFont("Cinzel"); // stately inscriptions Roman, for the book title
 
     const book = this.getBook(this.pos.bookId)!;
     this.extBookTitleEl.textContent = book.name.toUpperCase();
-    this.extBookTitleEl.style.fontFamily = "'Cinzel', 'Trajan Pro', Georgia, serif";
-    this.extBookTitleEl.style.letterSpacing = "0.06em";
+    fixStyle(this.extBookTitleEl, "ss-s-font-family__cinzel-trajan-pro-ge-962128");
+    fixStyle(this.extBookTitleEl, "ss-s-letter-spacing__0-06em");
     // Apply current palette color to all themed header elements
-    this.extBookTitleEl.style.color = this.P;
+    setStyle(this.extBookTitleEl, "color", this.P);
     this.extChapterNumEl.textContent = String(this.pos.chapter);
-    this.extChapterNumEl.style.color = this.P;
-    if (this.extCaretEl) this.extCaretEl.style.color = this.P;
+    setStyle(this.extChapterNumEl, "color", this.P);
+    if (this.extCaretEl) setStyle(this.extCaretEl, "color", this.P);
   }
 
   // ── In-flow navigator container ───────────────────────────────────────────
@@ -339,31 +309,25 @@ export class BibleModeView {
 
   private buildNavContainer(): void {
     this.navContainer = this.root.createEl("div");
-    this.navContainer.style.cssText = `
-      flex-shrink:0; overflow:hidden;
-      max-height:0;
-      transition:max-height 0.38s cubic-bezier(0.34,1.3,0.64,1);
-      background:var(--background-primary);
-      border-bottom:0px solid var(--background-modifier-border);
-    `;
+    setFixedStyles(this.navContainer, "ss-s-flex-shrink__0", "ss-s-overflow__hidden", "ss-s-max-height__0", "ss-s-transition__max-height-0-38s-cub-e86ba6", "ss-s-background__var-background-primary", "ss-s-border-bottom__0px-solid-var-backgr-5047bd");
   }
 
   private openNav(level: "book" | "chapter"): void {
     this.navOpen = true;
     this.navLevel = level;
 
-    if (this.extCaretEl) this.extCaretEl.style.transform = "rotate(180deg)";
-    this.navContainer.style.borderBottomWidth = "1px";
+    if (this.extCaretEl) fixStyle(this.extCaretEl, "ss-s-transform__rotate-180deg");
+    fixStyle(this.navContainer, "ss-s-border-bottom-width__1px");
 
     this.navContainer.empty();
     if (level === "book") this.renderBookGrid(this.navContainer);
     else this.renderChapterGrid(this.navContainer, this.pos.bookId);
 
     requestAnimationFrame(() => {
-      this.navContainer.style.maxHeight = this.navContainer.scrollHeight + 'px';
+      setStyle(this.navContainer, "max-height", this.navContainer.scrollHeight + 'px');
       // Once transition finishes, set to actual bounds so mobile height is preserved
       setTimeout(() => {
-        if (this.navOpen) this.navContainer.style.maxHeight = '85vh';
+        if (this.navOpen) fixStyle(this.navContainer, "ss-s-max-height__85vh");
       }, 400);
     });
   }
@@ -371,11 +335,11 @@ export class BibleModeView {
   private closeNav(): void {
     if (!this.navOpen) return;
     this.navOpen = false;
-    if (this.extCaretEl) this.extCaretEl.style.transform = "rotate(0deg)";
-    this.navContainer.style.maxHeight = this.navContainer.scrollHeight + 'px';
+    if (this.extCaretEl) fixStyle(this.extCaretEl, "ss-s-transform__rotate-0deg");
+    setStyle(this.navContainer, "max-height", this.navContainer.scrollHeight + 'px');
     requestAnimationFrame(() => {
-      this.navContainer.style.maxHeight = "0";
-      this.navContainer.style.borderBottomWidth = "0px";
+      fixStyle(this.navContainer, "ss-s-max-height__0");
+      fixStyle(this.navContainer, "ss-s-border-bottom-width__0px");
     });
     setTimeout(() => { if (!this.navOpen) this.navContainer.empty(); }, 420);
   }
@@ -384,32 +348,26 @@ export class BibleModeView {
 
   private renderBookGrid(container: HTMLElement): void {
     const inner = container.createEl("div");
-    inner.style.cssText = "padding:8px 10px 0; overflow-y:auto; max-height:72vh;";
-    inner.style.paddingBottom = "calc(env(safe-area-inset-bottom, 0px) + 56px)";
+    setFixedStyles(inner, "ss-s-padding__8px-10px-0", "ss-s-overflow-y__auto", "ss-s-max-height__72vh");
+    fixStyle(inner, "ss-s-padding-bottom__calc-env-safe-area-i-79d19d");
 
     const renderGroup = (books: BookMeta[], label: string) => {
       const lbl = inner.createEl("div");
       lbl.textContent = label;
-      lbl.style.cssText = `
-        font-size:9px; font-weight:700; letter-spacing:.1em;
-        text-transform:uppercase; color:var(--text-muted);
-        padding:6px 2px 3px; user-select:none;
-      `;
+      setFixedStyles(lbl, "ss-s-font-size__9px", "ss-s-font-weight__700", "ss-s-letter-spacing__1em", "ss-s-text-transform__uppercase", "ss-s-color__var-text-muted", "ss-s-padding__6px-2px-3px", "ss-s-user-select__none");
 
       const grid = inner.createEl("div");
-      grid.style.cssText = `
-        display:grid; grid-template-columns:repeat(4,1fr); gap:4px; margin-bottom:6px;
-      `;
+      setFixedStyles(grid, "ss-s-display__grid", "ss-s-grid-template-columns__repeat-4-1fr", "ss-s-gap__4px", "ss-s-margin-bottom__6px");
 
       for (const book of books) {
         const btn = grid.createEl("button");
         btn.textContent = book.abbrevs[0] ?? book.name.slice(0, 4);
-        btn.title = book.name;
+        setTooltip(btn, book.name);
         const active = this.pos.bookId === book.id;
         const gc = BOOK_GENRE_COLOR[book.id] ?? this.P;
-        btn.style.cssText = `
+        setStyleText(btn, `
           height:clamp(20px,2.8vh,30px); min-height:0;
-          padding:2px 4px; font-size:11px; font-weight:700; line-height:1.1;
+          padding:2px 4px; font-size:calc(11px * var(--ss-ui-scale, 1)); font-weight:700; line-height:1.1;
           background:${active ? gc : "transparent"};
           color:${active ? "#1a1a2e" : gc};
           border:1.5px solid ${gc};
@@ -417,34 +375,29 @@ export class BibleModeView {
           overflow:hidden; text-overflow:ellipsis;
           transition:background 0.12s, color 0.12s, transform 0.1s;
           position:relative;
-        `;
+        `);
         btn.addEventListener("mouseenter", () => {
-          if (!active) { btn.style.background = gc; btn.style.color = "#1a1a2e"; btn.style.transform = "scale(1.04)"; }
+          if (!active) { setStyle(btn, "background", gc); fixStyle(btn, "ss-s-color__1a1a2e"); fixStyle(btn, "ss-s-transform__scale-1-04"); }
         });
         btn.addEventListener("mouseleave", () => {
-          if (!active) { btn.style.background = "transparent"; btn.style.color = gc; btn.style.transform = ""; }
+          if (!active) { fixStyle(btn, "ss-s-background__transparent"); setStyle(btn, "color", gc); clearStyle(btn, "transform"); }
         });
         btn.addEventListener("click", (e) => {
           e.stopPropagation();
           // White ripple on select
           const r = document.createElement("span");
-          r.style.cssText = `
-            position:absolute;inset:0;border-radius:inherit;
-            background:#fff;opacity:0.45;
-            animation:ss-ripple 0.35s ease forwards;
-            pointer-events:none;
-          `;
-          btn.style.position = "relative"; btn.style.overflow = "hidden";
+          setFixedStyles(r, "ss-s-position__absolute", "ss-s-inset__0", "ss-s-border-radius__inherit", "ss-s-background__fff", "ss-s-opacity__0-45", "ss-s-animation__ss-ripple-0-35s-ease-b469c5", "ss-s-pointer-events__none");
+          fixStyle(btn, "ss-s-position__relative"); fixStyle(btn, "ss-s-overflow__hidden");
           btn.appendChild(r);
           setTimeout(() => r.remove(), 380);
           setTimeout(() => {
-            this.navContainer.style.maxHeight = this.navContainer.scrollHeight + 'px';
+            setStyle(this.navContainer, "max-height", this.navContainer.scrollHeight + 'px');
             this.navContainer.empty();
             this.renderChapterGrid(this.navContainer, book.id);
             requestAnimationFrame(() => {
-              this.navContainer.style.maxHeight = this.navContainer.scrollHeight + 'px';
+              setStyle(this.navContainer, "max-height", this.navContainer.scrollHeight + 'px');
               setTimeout(() => {
-                if (this.navOpen) this.navContainer.style.maxHeight = '72vh';
+                if (this.navOpen) fixStyle(this.navContainer, "ss-s-max-height__72vh");
               }, 400);
             });
           }, 160);
@@ -456,11 +409,11 @@ export class BibleModeView {
     renderGroup(OT_BOOKS, "Old Testament");
 
     const sep = inner.createEl("div");
-    sep.style.cssText = `height:1px; background:var(--background-modifier-border); margin:6px 0; opacity:.4;`;
+    setFixedStyles(sep, "ss-s-height__1px", "ss-s-background__var-background-modif-790e7b", "ss-s-margin__6px-0", "ss-s-opacity__4");
 
     renderGroup(NT_BOOKS, "New Testament");
     const apocryphalSep = inner.createEl("div");
-    apocryphalSep.style.cssText = sep.style.cssText;
+    setStyleText(apocryphalSep, sep.style.cssText);
     renderGroup(APOCRYPHAL_BOOKS, "Apocryphal");
   }
 
@@ -471,53 +424,53 @@ export class BibleModeView {
     if (!book) return;
 
     const inner = container.createEl("div");
-    inner.style.cssText = "padding:10px 10px 0; overflow-y:auto; max-height:72vh;";
-    inner.style.paddingBottom = "calc(env(safe-area-inset-bottom, 0px) + 56px)";
+    setFixedStyles(inner, "ss-s-padding__10px-10px-0", "ss-s-overflow-y__auto", "ss-s-max-height__72vh");
+    fixStyle(inner, "ss-s-padding-bottom__calc-env-safe-area-i-79d19d");
 
     const gc = BOOK_GENRE_COLOR[bookId] || this.P;
 
     const back = inner.createEl("div");
     back.textContent = `← ${book.name}`;
     // ✅ Use gc (selected book's color) instead of this.P
-    back.style.cssText = `
-      font-size:11px; font-weight:700; color:${gc};
+    setStyleText(back, `
+      font-size:calc(11px * var(--ss-ui-scale, 1)); font-weight:700; color:${gc};
       cursor:pointer; margin-bottom:8px; padding:2px 0; user-select: none;
-    `;
+    `);
     back.addEventListener("click", (e) => {
       e.stopPropagation();
-      this.navContainer.style.maxHeight = this.navContainer.scrollHeight + 'px';
+      setStyle(this.navContainer, "max-height", this.navContainer.scrollHeight + 'px');
       container.empty();
       this.renderBookGrid(container);
       requestAnimationFrame(() => {
-        this.navContainer.style.maxHeight = this.navContainer.scrollHeight + 'px';
+        setStyle(this.navContainer, "max-height", this.navContainer.scrollHeight + 'px');
         setTimeout(() => {
-          if (this.navOpen) this.navContainer.style.maxHeight = '72vh';
+          if (this.navOpen) fixStyle(this.navContainer, "ss-s-max-height__72vh");
         }, 400);
       });
     });
 
     const grid = inner.createEl("div");
-    grid.style.cssText = `display:grid; grid-template-columns:repeat(6,1fr); gap:5px;`;
+    setFixedStyles(grid, "ss-s-display__grid", "ss-s-grid-template-columns__repeat-6-1fr", "ss-s-gap__5px");
 
 
     for (let ch = 1; ch <= book.chapters; ch++) {
       const btn = grid.createEl("button");
       btn.textContent = String(ch);
       const active = this.pos.bookId === bookId && this.pos.chapter === ch;
-      btn.style.cssText = `
-        padding:8px 4px; font-size:12px; font-weight:600;
+      setStyleText(btn, `
+        padding:8px 4px; font-size:calc(12px * var(--ss-ui-scale, 1)); font-weight:600;
         background:${active ? gc : "var(--background-secondary)"};
         color:${active ? "#1a1a2e" : gc};
         border:1px solid ${active ? gc : "var(--background-modifier-border)"};
         border-radius:5px; cursor:pointer;
         transition:background 0.12s, color 0.12s;
         position:relative;
-      `;
+      `);
       btn.addEventListener("mouseenter", () => {
-        if (!active) { btn.style.background = gc; btn.style.color = "#1a1a2e"; }
+        if (!active) { setStyle(btn, "background", gc); fixStyle(btn, "ss-s-color__1a1a2e"); }
       });
       btn.addEventListener("mouseleave", () => {
-        if (!active) { btn.style.background = "var(--background-secondary)"; btn.style.color = gc; }
+        if (!active) { fixStyle(btn, "ss-s-background__var-background-secondary"); setStyle(btn, "color", gc); }
       });
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -527,9 +480,9 @@ export class BibleModeView {
           this.updatePalette();
           // Immediately update external header colors so they refresh the moment
           // the drawer closes — no need to swipe for the color to appear.
-          if (this.extBookTitleEl) this.extBookTitleEl.style.color = this.P;
-          if (this.extChapterNumEl) this.extChapterNumEl.style.color = this.P;
-          if (this.extCaretEl) this.extCaretEl.style.color = this.P;
+          if (this.extBookTitleEl) setStyle(this.extBookTitleEl, "color", this.P);
+          if (this.extChapterNumEl) setStyle(this.extChapterNumEl, "color", this.P);
+          if (this.extCaretEl) setStyle(this.extCaretEl, "color", this.P);
           this.closeNav();
           this.refresh();
         }, 160);
@@ -544,21 +497,14 @@ export class BibleModeView {
     this.carouselWrap = this.root.createEl("div");
     // touch-action:pan-y lets the browser handle vertical scroll natively;
     // we intercept horizontal ourselves via pointer/wheel events.
-    this.carouselWrap.style.cssText = `flex:1; overflow:hidden; position:relative; touch-action:pan-y;`;
+    setFixedStyles(this.carouselWrap, "ss-s-flex__1", "ss-s-overflow__hidden", "ss-s-position__relative", "ss-s-touch-action__pan-y");
 
     this.carouselTrack = this.carouselWrap.createEl("div");
-    this.carouselTrack.style.cssText = `
-      display:flex; width:300%; height:100%;
-      will-change:transform;
-      transform:translateX(-33.333%);
-    `;
+    setFixedStyles(this.carouselTrack, "ss-s-display__flex", "ss-s-width__300", "ss-s-height__100", "ss-s-will-change__transform", "ss-s-transform__translatex-33-333");
 
     for (let i = 0; i < 3; i++) {
       const slide = this.carouselTrack.createEl("div");
-      slide.style.cssText = `
-        width:33.333%; height:100%; overflow-y:auto; flex-shrink:0;
-        padding:16px 18px 40px; box-sizing:border-box;
-      `;
+      setFixedStyles(slide, "ss-s-width__33-333", "ss-s-height__100", "ss-s-overflow-y__auto", "ss-s-flex-shrink__0", "ss-s-padding__16px-18px-40px", "ss-s-box-sizing__border-box");
       this.slides.push(slide);
     }
 
@@ -605,7 +551,7 @@ export class BibleModeView {
       if (this.dragAxis !== "h") return;
 
       if (!this.dragCaptured) {
-        try { el.setPointerCapture(e.pointerId); } catch { }
+        try { el.setPointerCapture(e.pointerId); } catch { /* pointer already gone; drag still works */ }
         this.dragCaptured = true;
       }
 
@@ -727,10 +673,10 @@ export class BibleModeView {
   // ── Track helpers ─────────────────────────────────────────────────────────
 
   private setTrackTransform(val: string, animated: boolean): void {
-    this.carouselTrack.style.transition = animated
+    setStyle(this.carouselTrack, "transition", animated
       ? "transform 0.32s cubic-bezier(0.4,0,0.2,1)"
-      : "none";
-    this.carouselTrack.style.transform = val;
+      : "none");
+    setStyle(this.carouselTrack, "transform", val);
   }
 
   private snapBack(): void {
@@ -875,7 +821,7 @@ export class BibleModeView {
 
     // ── 2. If non-KJV selected, fetch async and repaint ──────────────────
     if (this.settings.primaryTranslation !== "KJV") {
-      this.fetchAndRepaintChapter(container, pos, book.name, scrollToVerse);
+      void this.fetchAndRepaintChapter(container, pos, book.name, scrollToVerse);
     }
   }
 
@@ -923,7 +869,7 @@ export class BibleModeView {
   /** A one-line note pinned above the chapter text. */
   private chapterNotice(container: HTMLElement, text: string): HTMLElement {
     const el = createDiv({ text });
-    el.style.cssText = "font-size:11px; color:var(--text-muted); padding:4px 8px; margin-bottom:6px; border-radius:6px; background:var(--background-secondary); font-family:var(--font-interface);";
+    setFixedStyles(el, "ss-s-font-size__11px", "ss-s-color__var-text-muted", "ss-s-padding__4px-8px", "ss-s-margin-bottom__6px", "ss-s-border-radius__6px", "ss-s-background__var-background-secondary", "ss-s-font-family__var-font-interface");
     container.prepend(el);
     return el;
   }
@@ -941,10 +887,7 @@ export class BibleModeView {
 
     if (!verses.length) {
       const msg = container.createEl("div");
-      msg.style.cssText = `
-        font-size:13px; color:var(--text-muted); text-align:center;
-        padding:32px 16px; line-height:1.7;
-      `;
+      setFixedStyles(msg, "ss-s-font-size__13px", "ss-s-color__var-text-muted", "ss-s-text-align__center", "ss-s-padding__32px-16px", "ss-s-line-height__1-7");
       msg.textContent = `${bookName} ${chapter} — text unavailable. Check your internet connection.`;
       return;
     }
@@ -952,7 +895,7 @@ export class BibleModeView {
     // ── Drop-cap chapter number ───────────────────────────────────────────
     const chNumEl = container.createEl("div");
     chNumEl.textContent = String(chapter);
-    chNumEl.style.cssText = `
+    setStyleText(chNumEl, `
       float:left;
       font-size:72px; line-height:0.78;
       font-weight:900;
@@ -962,8 +905,8 @@ export class BibleModeView {
       margin-right:9px; margin-top:8px; margin-bottom:0;
       user-select:none; cursor:pointer;
       letter-spacing:-2px;
-    `;
-    chNumEl.title = "Jump to chapter";
+    `);
+    setTooltip(chNumEl, "Jump to chapter");
     chNumEl.addEventListener("click", (e) => {
       e.stopPropagation();
       if (this.navOpen) this.closeNav();
@@ -989,83 +932,56 @@ export class BibleModeView {
       "Megrim": "'Megrim',cursive",
     };
 
-    const GFONTS: Record<string, string> = {
-      "Inter": "Inter:wght@400;600",
-      "Plus Jakarta": "Plus+Jakarta+Sans:wght@400;600",
-      "Lora": "Lora:wght@400;600",
-      "Playfair": "Playfair+Display:wght@400;700",
-      "EB Garamond": "EB+Garamond:wght@400;600",
-      "Cormorant": "Cormorant+Garamond:wght@400;600",
-      "Cinzel": "Cinzel:wght@700",
-      "UnifrakturMaguntia": "UnifrakturMaguntia",
-      "Aref Ruqaa": "Aref+Ruqaa:wght@400;700",
-      "Grenze Gotisch": "Grenze+Gotisch:wght@400;600",
-      "Sansation": "Sansation",
-      "Baumans": "Baumans",
-      "Aldrich": "Aldrich",
-      "Megrim": "Megrim",
-    };
-
     const fontKey = this.settings.bibleText?.fontFamily ?? "default";
     const fontSize = this.settings.bibleText?.fontSize ?? 15;
     const fontFamily = FONT_MAP[fontKey] ?? FONT_MAP["default"];
 
-    // Load Google Font if needed
-    if (fontKey !== "default" && GFONTS[fontKey]) {
-      const linkId = `ss-gfont-${fontKey.replace(/\s/g, "")}`;
-      if (!document.getElementById(linkId)) {
-        const link = document.createElement("link");
-        link.id = linkId;
-        link.rel = "stylesheet";
-        link.href = `https://fonts.googleapis.com/css2?family=${GFONTS[fontKey]}&display=swap`;
-        document.head.appendChild(link);
-      }
-    }
+    void loadBundledFont(fontKey);
 
     const textWrap = container.createEl("div");
-    textWrap.style.cssText = `
+    setStyleText(textWrap, `
       font-size:${fontSize}px; line-height:2.05; color:var(--text-normal);
       font-family:${fontFamily}; user-select:text; -webkit-user-select:text;
-    `;
+    `);
 
     for (const { num, text } of verses) {
       const verseKey = `${bookName} ${chapter}:${num}`;
 
       const sup = textWrap.createEl("sup");
       sup.textContent = String(num);
-      sup.style.cssText = `
-        font-size:9.5px; font-weight:700;
+      setStyleText(sup, `
+        font-size:calc(9.5px * var(--ss-ui-scale, 1)); font-weight:700;
         color:${this.P};
         margin-right:3px; margin-left:${num === 1 ? "0" : "6px"};
         padding:2px 4px; border-radius:4px;
         vertical-align:super; user-select:none;
         cursor:pointer; line-height:0; transition:background 0.15s, opacity 0.2s;
         font-family:var(--font-interface,-apple-system,sans-serif);
-      `;
-      sup.addEventListener("mouseenter", () => { sup.style.background = "var(--background-secondary)"; });
-      sup.addEventListener("mouseleave", () => { sup.style.background = ""; });
+      `);
+      sup.addEventListener("mouseenter", () => { fixStyle(sup, "ss-s-background__var-background-secondary"); });
+      sup.addEventListener("mouseleave", () => { clearStyle(sup, "background"); });
       sup.addEventListener("click", (e) => {
         e.stopPropagation();
-        sup.style.opacity = "0.3"; setTimeout(() => sup.style.opacity = "1", 200);
+        fixStyle(sup, "ss-s-opacity__0-3"); setTimeout(() => fixStyle(sup, "ss-s-opacity__1"), 200);
         this.insertRefIntoNote(" " + verseKey);
       });
-      sup.title = `Long-press to insert ${verseKey}`;
+      setTooltip(sup, `Long-press to insert ${verseKey}`);
       this.wireLongPress(sup, verseKey);
 
       const span = textWrap.createEl("span");
       renderPassage(span, (this.settings.primaryTranslation === "KJV" ? getFormattedKJV(verseKey) : undefined) ?? text);
       span.appendChild(document.createTextNode(" "));
       span.dataset.verseKey = verseKey;
-      span.style.cssText = `padding:2px 4px; margin:0 -2px; border-radius:6px; cursor:pointer; transition:background 0.15s, opacity 0.2s, color 0.8s ease, box-shadow 0.4s ease;`;
+      setFixedStyles(span, "ss-s-padding__2px-4px", "ss-s-margin__0-2px", "ss-s-border-radius__6px", "ss-s-cursor__pointer", "ss-s-transition__background-0-15s-opa-dccfb2");
 
       span.addEventListener("mouseenter", () => {
-        if (!span.dataset.ssDragging && !span.dataset.vaultBg) span.style.background = "var(--background-secondary)";
+        if (!span.dataset.ssDragging && !span.dataset.vaultBg) fixStyle(span, "ss-s-background__var-background-secondary");
       });
       span.addEventListener("mouseleave", () => {
-        span.style.background = span.dataset.vaultBg || "";
+        setStyle(span, "background", span.dataset.vaultBg || "");
       });
       span.addEventListener("click", () => {
-        span.style.opacity = "0.3"; setTimeout(() => span.style.opacity = "1", 200);
+        fixStyle(span, "ss-s-opacity__0-3"); setTimeout(() => fixStyle(span, "ss-s-opacity__1"), 200);
       });
 
       // ── Gesture wiring ───────────────────────────────────────────────────
@@ -1076,7 +992,7 @@ export class BibleModeView {
     }
 
     const clear = container.createEl("div");
-    clear.style.cssText = "clear:both; height:1px;";
+    setFixedStyles(clear, "ss-s-clear__both", "ss-s-height__1px");
 
     if (scrollToVerse) {
       // Small delay lets the browser finish layout before we measure positions.
@@ -1104,7 +1020,7 @@ export class BibleModeView {
         - Math.round(container.clientHeight * 0.3);
       container.scrollBy({ top: targetOffset, behavior: "smooth" });
 
-      this.flashOver(span, "ss-verse-flash 2.2s cubic-bezier(0.4,0,0.2,1)", 2300);
+      this.flashOver(span, "ss-verse-flash 2.7s ease-in-out", 2800);
     };
 
     attempt(6);
@@ -1244,23 +1160,23 @@ export class BibleModeView {
    * Restores any existing vault highlight color afterward.
    */
   private flashVerseTap(span: HTMLElement): void {
-    this.flashOver(span, "ss-tap-flash 0.38s ease", 400);
+    this.flashOver(span, "ss-tap-flash 0.54s ease-out", 600);
   }
 
   /**
-   * Play a flash layer over a verse without touching its background or text color. A highlighted
-   * verse brightens (white over its note color); a plain one tints with the book color.
+   * Play a flash layer over a verse without touching its background: it fills to pure white with
+   * dark text, then fades back to the verse's own colors (keyframes in styles.css).
    */
   private flashOver(span: HTMLElement, animation: string, ms: number): void {
-    span.style.setProperty("--ss-flash", span.dataset.vaultBg ? "rgba(255,255,255,.55)" : `${this.P}40`);
-    span.style.setProperty("-webkit-box-decoration-break", "clone");
-    span.style.setProperty("box-decoration-break", "clone");
-    span.style.animation = "none";
+    // The verse keeps its normal box the whole time, so a multi-note gradient always runs once
+    // across the whole verse. (Per-line boxes would restart it on every line.) The flash layer is
+    // an inset shadow, which fills every line of the verse either way.
+    fixStyle(span, "ss-s-animation__none");
     void span.offsetWidth; // restart the animation if it is already running
-    span.style.animation = animation;
+    setStyle(span, "animation", animation);
     clearTimeout(Number(span.dataset.flashTimer));
     span.dataset.flashTimer = String(window.setTimeout(() => {
-      if (span.isConnected) span.style.animation = "";
+      if (span.isConnected) clearStyle(span, "animation");
     }, ms));
   }
 
@@ -1277,25 +1193,9 @@ export class BibleModeView {
   private showVerseActions(span: HTMLElement, verseKey: string): void {
     this.verseActionKey = verseKey;
 
-    // Inject keyframes once
-    if (!document.getElementById("ss-va-kf")) {
-      const s = document.createElement("style");
-      s.id = "ss-va-kf";
-      s.textContent = `
-        @keyframes ss-va-in  { from { opacity:0; transform:scale(0.6) translateX(8px); }
-                               to   { opacity:1; transform:scale(1)   translateX(0); } }
-        @keyframes ss-va-out { from { opacity:1; transform:scale(1);   }
-                               to   { opacity:0; transform:scale(0.7); } }
-      `;
-      document.head.appendChild(s);
-    }
 
     const panel = document.createElement("div");
-    panel.style.cssText = `
-      position:absolute; display:flex; flex-direction:column; gap:7px;
-      left:-48px; z-index:20; align-items:center;
-      pointer-events:all;
-    `;
+    setFixedStyles(panel, "ss-s-position__absolute", "ss-s-display__flex", "ss-s-flex-direction__column", "ss-s-gap__7px", "ss-s-left__48px", "ss-s-z-index__20", "ss-s-align-items__center", "ss-s-pointer-events__all");
 
     const actions: Array<{ icon: string; label: string; fn: () => void }> = [
       {
@@ -1304,7 +1204,7 @@ export class BibleModeView {
         fn: () => {
           const text = span.textContent?.trim() ?? "";
           const ref = verseKey;
-          navigator.clipboard?.writeText(`${text} — ${ref}`);
+          void navigator.clipboard?.writeText(`${text} — ${ref}`);
           this.showToast(`Copied: ${ref}`);
           this.dismissVerseActions();
         },
@@ -1315,9 +1215,9 @@ export class BibleModeView {
         fn: () => {
           const text = span.textContent?.trim() ?? "";
           if (navigator.share) {
-            navigator.share({ title: verseKey, text: `${text} — ${verseKey}` });
+            void navigator.share({ title: verseKey, text: `${text} — ${verseKey}` });
           } else {
-            navigator.clipboard?.writeText(`${text} — ${verseKey}`);
+            void navigator.clipboard?.writeText(`${text} — ${verseKey}`);
             this.showToast("Copied to clipboard");
           }
           this.dismissVerseActions();
@@ -1344,8 +1244,8 @@ export class BibleModeView {
 
     actions.forEach((action, i) => {
       const btn = document.createElement("button");
-      btn.title = action.label;
-      btn.style.cssText = `
+      setTooltip(btn, action.label);
+      setStyleText(btn, `
         width:36px; height:36px; border-radius:50%; border:none;
         background:${this.P}; color:#fff;
         display:flex; align-items:center; justify-content:center;
@@ -1354,16 +1254,16 @@ export class BibleModeView {
         animation:ss-va-in 0.22s cubic-bezier(0.34,1.3,0.64,1) both;
         animation-delay:${i * 40}ms;
         flex-shrink:0;
-      `;
-      btn.innerHTML = action.icon;
-      btn.addEventListener("mouseenter", () => { btn.style.transform = "scale(1.12)"; btn.style.background = this.PD; });
-      btn.addEventListener("mouseleave", () => { btn.style.transform = ""; btn.style.background = this.P; });
+      `);
+      setHtml(btn, action.icon);
+      btn.addEventListener("mouseenter", () => { fixStyle(btn, "ss-s-transform__scale-1-12"); setStyle(btn, "background", this.PD); });
+      btn.addEventListener("mouseleave", () => { clearStyle(btn, "transform"); setStyle(btn, "background", this.P); });
       btn.addEventListener("click", (e) => { e.stopPropagation(); action.fn(); });
       panel.appendChild(btn);
     });
 
     // Make span position:relative so panel anchors to it
-    span.style.position = "relative";
+    fixStyle(span, "ss-s-position__relative");
     span.appendChild(panel);
     this.verseActionEl = panel;
 
@@ -1378,12 +1278,12 @@ export class BibleModeView {
     const el = this.verseActionEl;
     this.verseActionEl = null;
     this.verseActionKey = "";
-    el.style.animation = "ss-va-out 0.18s ease forwards";
+    fixStyle(el, "ss-s-animation__ss-va-out-0-18s-ease-235efc");
     setTimeout(() => {
       el.remove();
       // Clean up position:relative we added to the span
       const parent = el.parentElement;
-      if (parent) parent.style.position = "";
+      if (parent) clearStyle(parent, "position");
     }, 200);
   }
 
@@ -1403,10 +1303,10 @@ export class BibleModeView {
       caret.setStart(caret.startContainer, start); caret.setEnd(caret.startContainer, end);
       selection?.removeAllRanges(); selection?.addRange(caret);
     }
-    span.style.userSelect = "text";
+    fixStyle(span, "ss-s-user-select__text");
     const menu = document.createElement("div");
     menu.className = "ss-selection-actions";
-    menu.style.cssText = "position:fixed;z-index:10001;display:flex;gap:6px;padding:6px;background:var(--background-primary);border:1px solid var(--background-modifier-border);border-radius:8px;";
+    setFixedStyles(menu, "ss-s-position__fixed", "ss-s-z-index__10001", "ss-s-display__flex", "ss-s-gap__6px", "ss-s-padding__6px", "ss-s-background__var-background-primary", "ss-s-border__1px-solid-var-backgr-09707f", "ss-s-border-radius__8px");
     menu.addEventListener("pointerdown", event => event.preventDefault());
     const selectedText = () => {
       const current = window.getSelection();
@@ -1436,11 +1336,11 @@ export class BibleModeView {
     });
     button("Done", () => this.clearTextSelection());
     const update = () => {
-      if (!selectedText()) { menu.style.display = "none"; return; }
-      menu.style.display = "flex";
+      if (!selectedText()) { fixStyle(menu, "ss-s-display__none"); return; }
+      fixStyle(menu, "ss-s-display__flex");
       const rect = window.getSelection()!.getRangeAt(0).getBoundingClientRect();
-      menu.style.top = `${Math.max(4, rect.top - 48)}px`;
-      menu.style.left = `${Math.max(4, Math.min(rect.left, window.innerWidth - menu.offsetWidth - 4))}px`;
+      setStyle(menu, "top", `${Math.max(4, rect.top - 48)}px`);
+      setStyle(menu, "left", `${Math.max(4, Math.min(rect.left, window.innerWidth - menu.offsetWidth - 4))}px`);
     };
     document.body.appendChild(menu); document.addEventListener("selectionchange", update);
     this.selectionCleanup = cleanup;
@@ -1494,7 +1394,7 @@ export class BibleModeView {
       editor.replaceSelection((needsSpace ? " " : "") + refStr);
       this.showToast(`Inserted: ${refStr}`);
     } else {
-      navigator.clipboard?.writeText(refStr);
+      void navigator.clipboard?.writeText(refStr);
       this.showToast(`Copied: ${refStr}`);
     }
   }
@@ -1502,15 +1402,15 @@ export class BibleModeView {
   private showToast(msg: string): void {
     const toast = document.createElement("div");
     toast.textContent = msg;
-    toast.style.cssText = `
+    setStyleText(toast, `
       position:fixed; bottom:60px; left:50%; transform:translateX(-50%);
       background:${this.P}; color:#fff; padding:7px 16px;
-      border-radius:20px; font-size:12px; font-weight:600;
+      border-radius:20px; font-size:calc(12px * var(--ss-ui-scale, 1)); font-weight:600;
       z-index:10000; pointer-events:none; opacity:1;
       transition:opacity 0.4s ease;
-    `;
+    `);
     document.body.appendChild(toast);
-    setTimeout(() => { toast.style.opacity = "0"; }, 1800);
+    setTimeout(() => { fixStyle(toast, "ss-s-opacity__0"); }, 1800);
     setTimeout(() => { toast.remove(); }, 2300);
   }
 
@@ -1522,17 +1422,17 @@ export class BibleModeView {
       if (!notePaths.length) return;
 
       const style = buildVerseHighlightStyle(notePaths);
-      span.style.background = style.background;
-      span.style.boxShadow = style.boxShadow;
+      setStyle(span, "background", style.background);
+      setStyle(span, "box-shadow", style.boxShadow);
       span.style.paddingLeft = style.paddingLeft;
-      span.style.color = getVaultHighlightTextColor();
+      setStyle(span, "color", getVaultHighlightTextColor());
       span.dataset.vaultBg = style.background;
 
       const names = notePaths
         .slice(0, 3)
         .map(p => p.split("/").pop()?.replace(/\.md$/, "") ?? p)
         .join(", ");
-      span.title = `In ${notePaths.length} note${notePaths.length !== 1 ? "s" : ""}: ${names}`;
+      setTooltip(span, `In ${notePaths.length} note${notePaths.length !== 1 ? "s" : ""}: ${names}`);
     };
 
     if (isVaultIndexReady()) {
@@ -1547,42 +1447,13 @@ export class BibleModeView {
   // ── Backlink drawer ───────────────────────────────────────────────────────
 
   private buildBacklinkDrawer(): void {
-    // Inject keyframes once
-    if (!document.getElementById("ss-drawer-kf")) {
-      const s = document.createElement("style");
-      s.id = "ss-drawer-kf";
-      s.textContent = `
-        @keyframes ss-drawer-row-in {
-          from { opacity: 0; transform: translateY(6px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-      `;
-      document.head.appendChild(s);
-    }
 
     this.backlinkOverlay = this.root.createEl("div");
-    this.backlinkOverlay.style.cssText = `
-      display:none; position:absolute; inset:0;
-      background:rgba(0,0,0,0);
-      z-index:10; transition:background 0.28s ease;
-    `;
+    setFixedStyles(this.backlinkOverlay, "ss-s-display__none", "ss-s-position__absolute", "ss-s-inset__0", "ss-s-background__rgba-0-0-0-0", "ss-s-z-index__10", "ss-s-transition__background-0-28s-ease");
     this.backlinkOverlay.addEventListener("click", () => this.closeBacklinkDrawer());
 
     this.backlinkDrawer = this.root.createEl("div");
-    this.backlinkDrawer.style.cssText = `
-      position:absolute; bottom:0; left:0; right:0;
-      height:auto; min-height:200px; max-height:72%;
-      background:var(--background-primary);
-      border-top:1px solid var(--background-modifier-border);
-      border-radius:16px 16px 0 0;
-      box-shadow:0 -6px 32px rgba(0,0,0,0.22), 0 -1px 4px rgba(0,0,0,0.10);
-      z-index:11;
-      display:flex; flex-direction:column;
-      transform:translateY(100%);
-      transition:transform 0.38s cubic-bezier(0.34,1.15,0.64,1);
-      overflow:hidden;
-      padding-bottom:env(safe-area-inset-bottom, 0px);
-    `;
+    setFixedStyles(this.backlinkDrawer, "ss-s-position__absolute", "ss-s-bottom__0", "ss-s-left__0", "ss-s-right__0", "ss-s-height__auto", "ss-s-min-height__200px", "ss-s-max-height__72", "ss-s-background__var-background-primary", "ss-s-border-top__1px-solid-var-backgr-09707f", "ss-s-border-radius__16px-16px-0-0", "ss-s-box-shadow__0-6px-32px-rgba-0-0-c1e5ac", "ss-s-z-index__11", "ss-s-display__flex", "ss-s-flex-direction__column", "ss-s-transform__translatey-100", "ss-s-transition__transform-0-38s-cubi-fe934a", "ss-s-overflow__hidden", "ss-s-padding-bottom__env-safe-area-inset-c4334b");
   }
 
   // ── Unified verse drawer (single-tap) ──────────────────────────────────
@@ -1605,29 +1476,29 @@ export class BibleModeView {
     const parsedRefs = parseScriptureRefs(verseKey);
     const xrefs = parsedRefs.length ? getCrossRefs(parsedRefs[0]) : [];
 
-    this.backlinkOverlay.style.display = "block";
+    fixStyle(this.backlinkOverlay, "ss-s-display__block");
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      this.backlinkOverlay.style.background = "rgba(0,0,0,0.18)";
-      this.backlinkDrawer.style.transform = "translateY(0)";
+      fixStyle(this.backlinkOverlay, "ss-s-background__rgba-0-0-0-0-18");
+      fixStyle(this.backlinkDrawer, "ss-s-transform__translatey-0");
     }));
 
     this.backlinkDrawer.empty();
 
     // Handle
     const handle = this.backlinkDrawer.createEl("div");
-    handle.style.cssText = `width:36px;height:4px;border-radius:2px;background:var(--background-modifier-border);margin:10px auto 4px;flex-shrink:0;opacity:0.55;`;
+    setFixedStyles(handle, "ss-s-width__36px", "ss-s-height__4px", "ss-s-border-radius__2px", "ss-s-background__var-background-modif-790e7b", "ss-s-margin__10px-auto-4px", "ss-s-flex-shrink__0", "ss-s-opacity__0-55");
 
     // Header
     const hdr = this.backlinkDrawer.createEl("div");
-    hdr.style.cssText = `display:flex;align-items:center;justify-content:space-between;padding:10px 16px;flex-shrink:0;border-bottom:1px solid var(--background-modifier-border);`;
+    setFixedStyles(hdr, "ss-s-display__flex", "ss-s-align-items__center", "ss-s-justify-content__space-between", "ss-s-padding__10px-16px", "ss-s-flex-shrink__0", "ss-s-border-bottom__1px-solid-var-backgr-09707f");
 
     const leftHdr = hdr.createEl("div");
-    leftHdr.style.cssText = `display:flex;align-items:baseline;gap:8px;min-width:0;cursor:pointer;`;
+    setFixedStyles(leftHdr, "ss-s-display__flex", "ss-s-align-items__baseline", "ss-s-gap__8px", "ss-s-min-width__0", "ss-s-cursor__pointer");
     const titleEl = leftHdr.createEl("span");
-    titleEl.style.cssText = `font-size:13px;font-weight:700;color:${this.P};`;
+    setStyleText(titleEl, `font-size:calc(13px * var(--ss-ui-scale, 1));font-weight:700;color:${this.P};`);
     titleEl.textContent = verseKey;
     const subEl = leftHdr.createEl("span");
-    subEl.style.cssText = `font-size:10px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`;
+    setFixedStyles(subEl, "ss-s-font-size__10px", "ss-s-color__var-text-muted", "ss-s-white-space__nowrap", "ss-s-overflow__hidden", "ss-s-text-overflow__ellipsis");
     const parts: string[] = [];
     if (notePaths.length) parts.push(`${notePaths.length} note${notePaths.length !== 1 ? "s" : ""}`);
     if (xrefs.length) parts.push(`${xrefs.length} xref${xrefs.length !== 1 ? "s" : ""}`);
@@ -1641,14 +1512,14 @@ export class BibleModeView {
     });
 
     const rightHdr = hdr.createEl("div");
-    rightHdr.style.cssText = `display:flex;align-items:center;gap:12px;flex-shrink:0;`;
+    setFixedStyles(rightHdr, "ss-s-display__flex", "ss-s-align-items__center", "ss-s-gap__12px", "ss-s-flex-shrink__0");
 
     // 1. Embed Icon
     const embBtn = rightHdr.createEl("button");
-    embBtn.title = "Embed Verse";
-    embBtn.style.cssText = `background:none;border:none;box-shadow:none;padding:0;cursor:pointer;display:flex;color:${this.P};opacity:0.8;`;
-    embBtn.innerHTML = getIcon("embed-text-white-qwill", 28).replace(/fill="[^"]*"/g, 'fill="currentColor"');
-    embBtn.addEventListener("click", async (e) => {
+    setTooltip(embBtn, "Embed Verse");
+    setStyleText(embBtn, `background:none;border:none;box-shadow:none;padding:0;cursor:pointer;display:flex;color:${this.P};opacity:0.8;`);
+    setHtml(embBtn, getIcon("embed-text-white-qwill", 28).replace(/fill="[^"]*"/g, 'fill="currentColor"'));
+    embBtn.addEventListener("click", (e) => { void (async () => {
       e.stopPropagation();
       const parsed = parseScriptureRefs(verseKey);
       if (parsed.length) {
@@ -1659,14 +1530,14 @@ export class BibleModeView {
         this.showToast(`Embedded: ${verseKey}`);
         this.closeBacklinkDrawer();
       }
-    });
+    })(); });
 
     // 2. Research Panel Icon
     const researchBtnIcon = rightHdr.createEl("button");
-    researchBtnIcon.title = "Send to Research Panel";
-    researchBtnIcon.style.cssText = `background:none;border:none;box-shadow:none;padding:0;cursor:pointer;display:flex;color:${this.P};opacity:0.8;`;
-    researchBtnIcon.innerHTML = getIcon("interliniar", 24);
-    requestAnimationFrame(() => researchBtnIcon.querySelectorAll('svg').forEach(s => s.style.fill = 'currentColor'));
+    setTooltip(researchBtnIcon, "Send to Research Panel");
+    setStyleText(researchBtnIcon, `background:none;border:none;box-shadow:none;padding:0;cursor:pointer;display:flex;color:${this.P};opacity:0.8;`);
+    setHtml(researchBtnIcon, getIcon("interliniar", 24));
+    requestAnimationFrame(() => researchBtnIcon.querySelectorAll('svg').forEach(s => fixStyle(s, "ss-s-fill__currentcolor")));
     researchBtnIcon.addEventListener("click", (e) => {
       e.stopPropagation();
       this.closeBacklinkDrawer();
@@ -1676,10 +1547,10 @@ export class BibleModeView {
 
     // 3. Share/Send Icon (Clipboard)
     const shrBtn = rightHdr.createEl("button");
-    shrBtn.title = "Copy to Clipboard";
-    shrBtn.style.cssText = `background:none;border:none;box-shadow:none;padding:0;cursor:pointer;display:flex;color:${this.P};opacity:0.8;`;
-    shrBtn.innerHTML = getIcon("dove-send", 24);
-    shrBtn.addEventListener("click", async (e) => {
+    setTooltip(shrBtn, "Copy to Clipboard");
+    setStyleText(shrBtn, `background:none;border:none;box-shadow:none;padding:0;cursor:pointer;display:flex;color:${this.P};opacity:0.8;`);
+    setHtml(shrBtn, getIcon("dove-send", 24));
+    shrBtn.addEventListener("click", (e) => { void (async () => {
       e.stopPropagation();
       const { getScripture } = await import("./fetcher");
       const parsed = parseScriptureRefs(verseKey);
@@ -1690,23 +1561,23 @@ export class BibleModeView {
         this.showToast("Copied to clipboard");
         this.closeBacklinkDrawer();
       }
-    });
+    })(); });
 
     const closeBtn = rightHdr.createEl("button");
     closeBtn.textContent = "✕";
-    closeBtn.style.cssText = `background:none;border:none;box-shadow:none;padding:0;cursor:pointer;font-size:14px;color:var(--text-muted);opacity:0.6;line-height:1;margin-left:4px;`;
+    setFixedStyles(closeBtn, "ss-s-background__none", "ss-s-border__none", "ss-s-box-shadow__none", "ss-s-padding__0", "ss-s-cursor__pointer", "ss-s-font-size__14px", "ss-s-color__var-text-muted", "ss-s-opacity__0-6", "ss-s-line-height__1", "ss-s-margin-left__4px");
     closeBtn.addEventListener("click", (e) => { e.stopPropagation(); this.closeBacklinkDrawer(); });
 
     // Scrollable body
     const body = this.backlinkDrawer.createEl("div");
-    body.style.cssText = "flex:1;overflow-y:auto;min-height:0;";
+    setFixedStyles(body, "ss-s-flex__1-overflow-y-auto-mi-e81883");
 
     let rowIdx = 0;
 
     // ─ Highlight rows (colored left bar) ─────────────────────────────────────
     if (notePaths.length) {
       const secLbl = body.createEl("div");
-      secLbl.style.cssText = `padding:4px 16px 2px;font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${this.P};background:var(--background-secondary);`;
+      setStyleText(secLbl, `padding:4px 16px 2px;font-size:calc(9px * var(--ss-ui-scale, 1));font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${this.P};background:var(--background-secondary);`);
       secLbl.textContent = "In Your Notes";
 
       notePaths.forEach((filePath) => {
@@ -1715,42 +1586,42 @@ export class BibleModeView {
         const dirPath = filePath.split("/").slice(0, -1).join("/");
 
         const row = body.createEl("div");
-        row.style.cssText = `
+        setStyleText(row, `
           display:flex;align-items:stretch;cursor:pointer;
           border-bottom:1px solid var(--background-modifier-border);
           transition:background 0.1s;
           animation:ss-drawer-row-in 0.22s cubic-bezier(0.34,1.2,0.64,1) both;
           animation-delay:${rowIdx++ * 30}ms;
-        `;
-        row.addEventListener("mouseenter", () => row.style.background = "var(--background-modifier-hover)");
-        row.addEventListener("mouseleave", () => row.style.background = "");
+        `);
+        row.addEventListener("mouseenter", () => fixStyle(row, "ss-s-background__var-background-modif-e505cc"));
+        row.addEventListener("mouseleave", () => clearStyle(row, "background"));
         row.addEventListener("click", (e) => {
           e.stopPropagation();
           this.closeBacklinkDrawer();
           this.openNoteAtVerse(filePath, verseKey);
         });
         const bar = row.createEl("div");
-        bar.style.cssText = `width:4px;flex-shrink:0;align-self:stretch;background:${color};`;
+        setStyleText(bar, `width:4px;flex-shrink:0;align-self:stretch;background:${color};`);
         const text = row.createEl("div");
-        text.style.cssText = `flex:1;padding:10px 14px;display:flex;flex-direction:column;gap:2px;min-width:0;`;
+        setFixedStyles(text, "ss-s-flex__1", "ss-s-padding__10px-14px", "ss-s-display__flex", "ss-s-flex-direction__column", "ss-s-gap__2px", "ss-s-min-width__0");
         const nameEl = text.createEl("div");
         nameEl.textContent = basename;
-        nameEl.style.cssText = `font-size:13px;font-weight:600;color:var(--text-normal);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`;
+        setFixedStyles(nameEl, "ss-s-font-size__13px", "ss-s-font-weight__600", "ss-s-color__var-text-normal", "ss-s-white-space__nowrap", "ss-s-overflow__hidden", "ss-s-text-overflow__ellipsis");
         if (dirPath) {
           const dirEl = text.createEl("div");
           dirEl.textContent = dirPath;
-          dirEl.style.cssText = `font-size:10px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`;
+          setFixedStyles(dirEl, "ss-s-font-size__10px", "ss-s-color__var-text-muted", "ss-s-white-space__nowrap", "ss-s-overflow__hidden", "ss-s-text-overflow__ellipsis");
         }
         const arrow = row.createEl("div");
         arrow.textContent = "›";
-        arrow.style.cssText = `flex-shrink:0;font-size:20px;color:var(--text-muted);opacity:0.35;align-self:center;padding-right:14px;`;
+        setFixedStyles(arrow, "ss-s-flex-shrink__0", "ss-s-font-size__20px", "ss-s-color__var-text-muted", "ss-s-opacity__0-35", "ss-s-align-self__center", "ss-s-padding-right__14px");
       });
     }
 
     // ─ Cross-ref rows (swipeable, no colour bar) ──────────────────────
     if (xrefs.length) {
       const xSecLbl = body.createEl("div");
-      xSecLbl.style.cssText = `padding:4px 16px 2px;font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted);background:var(--background-secondary);`;
+      setFixedStyles(xSecLbl, "ss-s-padding__4px-16px-2px", "ss-s-font-size__9px", "ss-s-font-weight__700", "ss-s-letter-spacing__08em", "ss-s-text-transform__uppercase", "ss-s-color__var-text-muted", "ss-s-background__var-background-secondary");
       xSecLbl.textContent = "Cross-References";
 
       xrefs.forEach((xref) => {
@@ -1758,38 +1629,34 @@ export class BibleModeView {
         const _xrefBookColor = contrastSafeText(getRefBookColor(xref));
         // Swiping left on a xref row flings it into the note
         const wrap = body.createEl("div");
-        wrap.style.cssText = `position:relative;overflow:hidden;`;
+        setFixedStyles(wrap, "ss-s-position__relative", "ss-s-overflow__hidden");
 
         const underlay = wrap.createEl("div");
         underlay.setAttribute("data-ss-underlay", "1");
-        underlay.style.cssText = `position:absolute;inset:0;background:${_xrefBookColor};display:flex;align-items:center;justify-content:flex-end;padding-right:20px;gap:8px;`;
+        setStyleText(underlay, `position:absolute;inset:0;background:${_xrefBookColor};display:flex;align-items:center;justify-content:flex-end;padding-right:20px;gap:8px;`);
         const uSent = underlay.createEl("span");
         uSent.textContent = "Quote";
-        uSent.style.cssText = `font-size:11px;font-weight:700;color:#fff;opacity:0.5;transition:opacity 0.12s;`;
+        setFixedStyles(uSent, "ss-s-font-size__11px", "ss-s-font-weight__700", "ss-s-color__fff", "ss-s-opacity__0-5", "ss-s-transition__opacity-0-12s");
         const uQuill = underlay.createEl("span");
-        uQuill.innerHTML = getIcon("embed-text-white-qwill", 40);
-        uQuill.style.cssText = `line-height:1;opacity:0.5;transform:scale(0.85);transition:opacity 0.12s,transform 0.12s; display:flex;`;
+        setHtml(uQuill, getIcon("embed-text-white-qwill", 40));
+        setFixedStyles(uQuill, "ss-s-line-height__1", "ss-s-opacity__0-5", "ss-s-transform__scale-0-85", "ss-s-transition__opacity-0-12s-transf-476870", "ss-s-display__flex");
 
         // Capture delay value before incrementing rowIdx — the rowIdx++ inside a
         // template literal evaluates at string-build time which is fine, but we
         // need the value separately now that it's on a wrapper, not xRow itself.
         const xRowDelay = rowIdx++ * 30;
         const xRow = wrap.createEl("div");
-        xRow.style.cssText = `
-          padding:9px 16px;background:var(--background-primary);
-          border-bottom:1px solid var(--background-modifier-border);
-          will-change:transform; cursor:pointer; position:relative;
-        `;
+        setFixedStyles(xRow, "ss-s-padding__9px-16px", "ss-s-background__var-background-primary", "ss-s-border-bottom__1px-solid-var-backgr-09707f", "ss-s-will-change__transform", "ss-s-cursor__pointer", "ss-s-position__relative");
         // Solid hover — no transparent bleed-through
-        xRow.addEventListener("mouseenter", () => { if (!xRow.dataset.ssDragging) xRow.style.background = "var(--background-secondary)"; });
-        xRow.addEventListener("mouseleave", () => xRow.style.background = "var(--background-primary)");
+        xRow.addEventListener("mouseenter", () => { if (!xRow.dataset.ssDragging) fixStyle(xRow, "ss-s-background__var-background-secondary"); });
+        xRow.addEventListener("mouseleave", () => fixStyle(xRow, "ss-s-background__var-background-primary"));
 
         // Right-edge affordance chevron — tells the user the row is swipeable.
         // wireDrawerSwipe will hide it the moment a drag begins (via peekAt).
         const swipeHint = xRow.createEl("span");
         swipeHint.setAttribute("data-ss-swipe-hint", "1");
-        swipeHint.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="${this.PM}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>`;
-        swipeHint.style.cssText = `position:absolute;right:10px;top:50%;transform:translateY(-50%);opacity:0.45;pointer-events:none;transition:opacity 0.15s;display:flex;align-items:center;`;
+        setHtml(swipeHint, `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="${this.PM}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>`);
+        setFixedStyles(swipeHint, "ss-s-position__absolute", "ss-s-right__10px", "ss-s-top__50", "ss-s-transform__translatey-50", "ss-s-opacity__0-45", "ss-s-pointer-events__none", "ss-s-transition__opacity-0-15s", "ss-s-display__flex", "ss-s-align-items__center");
 
         // ── Entry animation goes on a CHILD wrapper, never on xRow itself. ──────
         // If xRow carries the CSS animation and the animation keyframe touches
@@ -1802,29 +1669,29 @@ export class BibleModeView {
         // paint.  Putting the animation on a non-dragged inner div fixes this
         // completely without removing the stagger entrance effect.
         const xRowInner = xRow.createEl("div");
-        xRowInner.style.cssText = `
+        setStyleText(xRowInner, `
           animation:ss-drawer-row-in 0.22s cubic-bezier(0.34,1.2,0.64,1) both;
           animation-delay:${xRowDelay}ms;
-        `;
+        `);
 
         const addrEl = xRowInner.createEl("div");
         addrEl.textContent = xref;
         const _xrefColor = contrastSafeText(getRefBookColor(xref));
-        addrEl.style.cssText = `font-size:12px;font-weight:700;color:${_xrefColor};margin-bottom:2px;cursor:pointer;display:inline-block;padding:2px 4px;border-radius:4px;margin-left:-4px;transition:background 0.15s, opacity 0.2s;`;
-        addrEl.addEventListener("mouseenter", () => addrEl.style.background = "var(--background-secondary)");
-        addrEl.addEventListener("mouseleave", () => addrEl.style.background = "");
+        setStyleText(addrEl, `font-size:calc(12px * var(--ss-ui-scale, 1));font-weight:700;color:${_xrefColor};margin-bottom:2px;cursor:pointer;display:inline-block;padding:2px 4px;border-radius:4px;margin-left:-4px;transition:background 0.15s, opacity 0.2s;`);
+        addrEl.addEventListener("mouseenter", () => fixStyle(addrEl, "ss-s-background__var-background-secondary"));
+        addrEl.addEventListener("mouseleave", () => clearStyle(addrEl, "background"));
         addrEl.addEventListener("click", (e) => {
           e.stopPropagation();
-          addrEl.style.opacity = "0.3"; setTimeout(() => addrEl.style.opacity = "1", 200);
+          fixStyle(addrEl, "ss-s-opacity__0-3"); setTimeout(() => fixStyle(addrEl, "ss-s-opacity__1"), 200);
           this.insertRefIntoNote(xref);
         });
 
         const previewEl = xRowInner.createEl("div");
         previewEl.textContent = "Loading…";
-        previewEl.style.cssText = `font-size:11px;color:var(--text-muted);padding:2px 0;line-height:1.5;`;
+        setFixedStyles(previewEl, "ss-s-font-size__11px", "ss-s-color__var-text-muted", "ss-s-padding__2px-0", "ss-s-line-height__1-5");
 
         // Fetch actual verse text
-        (async () => {
+        void (async () => {
           try {
             const { getScripture } = await import("./fetcher");
             const parsed = parseScriptureRefs(xref);
@@ -1896,7 +1763,7 @@ export class BibleModeView {
 
     // Safe-area pad
     const pad = body.createEl("div");
-    pad.style.cssText = "height:env(safe-area-inset-bottom, 16px);";
+    setFixedStyles(pad, "ss-s-height__env-safe-area-inset-5ba51b");
   }
 
   /**
@@ -1918,16 +1785,9 @@ export class BibleModeView {
     onTap: () => void,
     onEmbed: () => void
   ): void {
-    // Inject quill-sent keyframe once
-    if (!document.getElementById("ss-quill-kf")) {
-      const s = document.createElement("style");
-      s.id = "ss-quill-kf";
-      s.textContent = `@keyframes ss-quill-pop{0%{transform:scale(0.85)}40%{transform:scale(1.4)}70%{transform:scale(0.95)}100%{transform:scale(1.15)}}`;
-      document.head.appendChild(s);
-    }
 
-    const sentEl = containerEl.querySelector<HTMLElement>("[data-ss-underlay] span:first-child") as HTMLElement | null;
-    const quillEl = containerEl.querySelector<HTMLElement>("[data-ss-underlay] span:last-child") as HTMLElement | null;
+    const sentEl = containerEl.querySelector<HTMLElement>("[data-ss-underlay] span:first-child");
+    const quillEl = containerEl.querySelector<HTMLElement>("[data-ss-underlay] span:last-child");
 
     // The affordance chevron lives on the drag target (xRow), not the container.
     const hintEl = dragEl.querySelector<HTMLElement>("[data-ss-swipe-hint]");
@@ -1944,47 +1804,47 @@ export class BibleModeView {
     // Also hides the swipe-hint chevron the moment the user starts dragging
     // so it doesn't compete visually with the revealed underlay.
     const peekAt = (ratio: number) => {
-      if (hintEl) hintEl.style.opacity = ratio > 0.04 ? "0" : "0.45";
+      if (hintEl) setStyle(hintEl, "opacity", ratio > 0.04 ? "0" : "0.45");
       if (!quillEl) return;
       if (ratio <= 0) {
-        quillEl.style.opacity = "0.5";
-        quillEl.style.transform = "scale(0.85)";
-        if (sentEl) { sentEl.style.opacity = "0.5"; sentEl.textContent = "Quote"; }
+        fixStyle(quillEl, "ss-s-opacity__0-5");
+        fixStyle(quillEl, "ss-s-transform__scale-0-85");
+        if (sentEl) { fixStyle(sentEl, "ss-s-opacity__0-5"); sentEl.textContent = "Quote"; }
       } else if (ratio >= PEEK) {
-        quillEl.style.opacity = "1";
-        quillEl.style.transform = "scale(1.1)";
-        if (sentEl) { sentEl.style.opacity = "1"; sentEl.textContent = "Quote"; }
+        fixStyle(quillEl, "ss-s-opacity__1");
+        fixStyle(quillEl, "ss-s-transform__scale-1-1");
+        if (sentEl) { fixStyle(sentEl, "ss-s-opacity__1"); sentEl.textContent = "Quote"; }
       } else {
         const t = ratio / PEEK;
-        quillEl.style.opacity = String(0.5 + t * 0.5);
-        quillEl.style.transform = `scale(${0.85 + t * 0.25})`;
-        if (sentEl) { sentEl.style.opacity = String(0.5 + t * 0.5); sentEl.textContent = "Quote"; }
+        setStyle(quillEl, "opacity", String(0.5 + t * 0.5));
+        setStyle(quillEl, "transform", `scale(${0.85 + t * 0.25})`);
+        if (sentEl) { setStyle(sentEl, "opacity", String(0.5 + t * 0.5)); sentEl.textContent = "Quote"; }
       }
     };
 
     const commitFlash = (then: () => void) => {
       if (quillEl) {
-        quillEl.style.animation = "ss-quill-pop 0.3s ease forwards";
-        quillEl.style.opacity = "1";
+        fixStyle(quillEl, "ss-s-animation__ss-quill-pop-0-3s-ea-42e7c3");
+        fixStyle(quillEl, "ss-s-opacity__1");
       }
       if (sentEl) {
-        sentEl.style.opacity = "1";
+        fixStyle(sentEl, "ss-s-opacity__1");
         sentEl.textContent = "Quoted!";
       }
       setTimeout(() => {
-        if (quillEl) quillEl.style.animation = "";
+        if (quillEl) clearStyle(quillEl, "animation");
         then();
       }, 320);
     };
 
     const springBack = () => {
       dragEl.dataset.ssDragging = "";
-      dragEl.style.transition = "transform 0.3s cubic-bezier(0.34,1.56,0.64,1)";
-      dragEl.style.transform = "";
-      dragEl.style.opacity = "";
+      fixStyle(dragEl, "ss-s-transition__transform-0-3s-cubic-63650d");
+      clearStyle(dragEl, "transform");
+      clearStyle(dragEl, "opacity");
       peekAt(0);
       const cleanup = () => {
-        dragEl.style.transition = "";
+        clearStyle(dragEl, "transition");
         delete dragEl.dataset.ssDragging;
         dragEl.removeEventListener("transitionend", cleanup);
       };
@@ -2017,7 +1877,7 @@ export class BibleModeView {
       if (!isHoriz) return;
       dx = Math.min(0, ddx);
       // Direct style write (no transition active = immediate, no jank)
-      dragEl.style.transform = `translateX(${dx}px)`;
+      setStyle(dragEl, "transform", `translateX(${dx}px)`);
       peekAt(Math.abs(dx) / W());
     };
 
@@ -2028,7 +1888,7 @@ export class BibleModeView {
 
       // ✅ Tap detected
       if (isTap || Math.abs(dx) < 6) {
-        dragEl.style.transform = "";
+        clearStyle(dragEl, "transform");
         peekAt(0);
         if (isTap) onTap();
         return;
@@ -2036,7 +1896,7 @@ export class BibleModeView {
 
       // ✅ If it moved but wasn't horizontal (i.e., vertical scroll)
       if (!isHoriz) {
-        dragEl.style.transform = "";
+        clearStyle(dragEl, "transform");
         peekAt(0);
         return;
       }
@@ -2108,10 +1968,10 @@ export class BibleModeView {
       e.preventDefault();
       if (touchActive || dragging) return;
       const peekPx = -(W() * 0.36);
-      dragEl.style.transition = "transform 0.2s cubic-bezier(0.34,1.3,0.64,1)";
-      dragEl.style.transform = `translateX(${peekPx}px)`;
+      fixStyle(dragEl, "ss-s-transition__transform-0-2s-cubic-362a4a");
+      setStyle(dragEl, "transform", `translateX(${peekPx}px)`);
       peekAt(0.36);
-      setTimeout(() => { dragEl.style.transition = ""; }, 220);
+      setTimeout(() => { clearStyle(dragEl, "transition"); }, 220);
 
       const dismiss = (ev: MouseEvent) => {
         document.removeEventListener("mousedown", dismiss, true);
@@ -2134,7 +1994,7 @@ export class BibleModeView {
    * Opens a note file and scrolls to the first line containing verseKey.
    */
   private openNoteAtVerse(filePath: string, verseKey: string): void {
-    this.app.workspace.openLinkText(filePath, "", false);
+    void this.app.workspace.openLinkText(filePath, "", false);
     // Give the file time to load, then find and scroll to the verse reference
     setTimeout(() => {
       const view = this.app.workspace.getMostRecentLeaf()?.view as any;
@@ -2155,10 +2015,10 @@ export class BibleModeView {
   closeBacklinkDrawer(): void {
     if (!this.drawerOpen) return;
     this.drawerOpen = false;
-    this.backlinkOverlay.style.background = "rgba(0,0,0,0)";
-    this.backlinkDrawer.style.transform = "translateY(100%)";
+    fixStyle(this.backlinkOverlay, "ss-s-background__rgba-0-0-0-0");
+    fixStyle(this.backlinkDrawer, "ss-s-transform__translatey-100");
     setTimeout(() => {
-      if (!this.drawerOpen) this.backlinkOverlay.style.display = "none";
+      if (!this.drawerOpen) fixStyle(this.backlinkOverlay, "ss-s-display__none");
     }, 400);
   }
 

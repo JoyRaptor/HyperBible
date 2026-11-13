@@ -2,7 +2,7 @@ import esbuild from 'esbuild';
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
-await esbuild.build({stdin:{contents:`export * from './src/parser';export * from './src/fetcher';export * from './src/embedEngine';export * from './src/versification';export * from './src/settings';export * from './src/dataLoader';export * from './src/vaultIndex';export * from './src/searchIndex';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:'scripts/.review-bundle.cjs',alias:{obsidian:'./scripts/stubs/obsidian.mjs','@xenova/transformers':'./scripts/stubs/xenova.mjs'},logLevel:'silent'});
+await esbuild.build({stdin:{contents:`export * from './src/parser';export * from './src/fetcher';export * from './src/embedEngine';export * from './src/versification';export * from './src/settings';export * from './src/dataLoader';export * from './src/vaultIndex';export * from './src/searchIndex';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:'scripts/.review-bundle.cjs',alias:{obsidian:'./scripts/stubs/obsidian.mjs','@xenova/transformers':'./scripts/stubs/xenova.mjs'},logLevel:'silent',loader:{'.gz':'binary'}});
 const require=createRequire(import.meta.url), api=require('./.review-bundle.cjs');
 const cases=[
  ['as Paul 1 Cor 6:11 says',['1 Corinthians 6:11']],['Moses 2 Kings 5:14 Naaman',['2 Kings 5:14']],

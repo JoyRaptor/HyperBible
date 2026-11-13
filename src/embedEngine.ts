@@ -35,7 +35,7 @@ export function setGlobalEmbedStyle(
 ): void {
   _activeEmbedStyle = style;
   settings.embedding.defaultStyle = style;
-  save();
+  void save();
 }
 
 import { getActiveInterlinear } from "./interlinear";

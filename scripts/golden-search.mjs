@@ -54,7 +54,7 @@ async function buildBundle() {
     format: "cjs",
     target: "es2020",
     outfile: BUNDLE_PATH,
-    logLevel: "silent",
+    logLevel: "silent", loader: { ".gz": "binary" },
     alias: {
       "obsidian": path.join(__dirname, "stubs", "obsidian.mjs"),
       "@xenova/transformers": path.join(__dirname, "stubs", "xenova.mjs"),

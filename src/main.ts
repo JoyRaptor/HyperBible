@@ -20,6 +20,8 @@ import { stopVaultIndex, buildVaultIndex, updateVaultIndexForFile, removeVaultIn
 import { formatCitation } from "./citation";
 import { configureSemanticSearch } from "./semanticSearch";
 import { configureDataLoader, clearDataLoader } from "./dataLoader";
+import { isDataInstalled, installData, DATA_SIZE_MB } from "./dataInstaller";
+import { configureFonts } from "./fonts";
 
 function buildCM6Plugin(getTooltip: () => ScriptureTooltip | null, getSettings: () => ScriptureScribeSettings) {
   return ViewPlugin.fromClass(class {
@@ -101,8 +103,11 @@ export default class ScriptureScribePlugin extends Plugin {
     initLazyLoader(this.manifest.dir!, this.app.vault.adapter);
 
     configureDataLoader(this.manifest.dir!, this.app.vault.adapter);
+    configureFonts(this.app.vault.adapter, this.manifest.dir!);
     configureSemanticSearch(this.app, this.manifest.dir!);
     configureSearchLoader(() => this.loadSearchData());
+    // Installs from Obsidian's plugin directory arrive without the Bible data: fetch it once.
+    this.app.workspace.onLayoutReady(() => { void this.ensureBibleData(); });
     // Registration is cheap; data is loaded by the feature that needs it.
     // Check for the panel's leaf, not its view: Obsidian builds sidebar views lazily, so at this
     // point a restored panel is usually still a placeholder and `getReadingPanel()` returns null.
@@ -120,10 +125,10 @@ export default class ScriptureScribePlugin extends Plugin {
     };
 
     this.registerEvent(this.app.vault.on("create", (file) => {
-      if (file instanceof TFile && file.extension === "md") indexAndRefresh(file);
+      if (file instanceof TFile && file.extension === "md") void indexAndRefresh(file);
     }));
     this.registerEvent(this.app.vault.on("modify", (file) => {
-      if (file instanceof TFile && file.extension === "md") indexAndRefresh(file);
+      if (file instanceof TFile && file.extension === "md") void indexAndRefresh(file);
     }));
     this.registerEvent(this.app.vault.on("delete", (file) => {
       removeVaultIndexFile(file.path);
@@ -131,7 +136,7 @@ export default class ScriptureScribePlugin extends Plugin {
     }));
     this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
       removeVaultIndexFile(oldPath);
-      if (file instanceof TFile && file.extension === "md") indexAndRefresh(file);
+      if (file instanceof TFile && file.extension === "md") void indexAndRefresh(file);
       else this.getReadingPanel()?.onVaultIndexReady();
     }));
 
@@ -146,7 +151,7 @@ export default class ScriptureScribePlugin extends Plugin {
       if (editorChangeTimer) clearTimeout(editorChangeTimer);
       editorChangeTimer = setTimeout(() => {
         editorChangeTimer = null;
-        indexAndRefresh(file);
+        void indexAndRefresh(file);
       }, 1500);
     }));
 
@@ -211,8 +216,8 @@ export default class ScriptureScribePlugin extends Plugin {
     // Hover — works for both CM6 decorated spans and reading mode spans
     this.registerDomEvent(document, "mouseover", (e: MouseEvent) => {
       const target = e.target as HTMLElement;
-      const refSpan = target.closest(".ss-ref-highlight") as HTMLElement | null;
-      const strongsSpan = target.closest(".ss-strongs-highlight") as HTMLElement | null;
+      const refSpan = target.closest<HTMLElement>(".ss-ref-highlight");
+      const strongsSpan = target.closest<HTMLElement>(".ss-strongs-highlight");
       
       if (!refSpan && !strongsSpan) return;
       let editor: Editor | undefined;
@@ -227,13 +232,14 @@ export default class ScriptureScribePlugin extends Plugin {
         editor = this.app.workspace.activeEditor?.editor ?? this.app.workspace.getActiveViewOfType(MarkdownView)?.editor;
       }
       if (!editor) return;
+      const ed: Editor = editor; // a const keeps the narrowing inside the timer callbacks
 
       this.cancelHoverTimer();
 
       if (strongsSpan) {
         const num = strongsSpan.dataset.strongs ?? strongsSpan.textContent ?? "";
         this.hoverTimer = setTimeout(() => {
-          this.tooltip?.showStrongs(num, e.clientX, e.clientY, editor!);
+          void this.tooltip?.showStrongs(num, e.clientX, e.clientY, ed);
         }, this.settings.hoverSettings.triggerDelayMs);
         return;
       }
@@ -248,10 +254,10 @@ export default class ScriptureScribePlugin extends Plugin {
 
       this.hoverTimer = setTimeout(() => {
         if (behavior === "tooltip" || behavior === "both") {
-          this.tooltip?.show(refs[0], e.clientX, e.clientY, editor!);
+          void this.tooltip?.show(refs[0], e.clientX, e.clientY, ed);
         }
         if (behavior === "panel" || behavior === "both") {
-          this.sendToPanel(refs[0], editor!);
+          this.sendToPanel(refs[0], ed);
         }
       }, this.settings.hoverSettings.triggerDelayMs);
     });
@@ -274,7 +280,6 @@ export default class ScriptureScribePlugin extends Plugin {
     this.addCommand({ id: "open-reading-panel", name: "Open Reading Panel",
       callback: () => this.activatePanel() });
     this.addCommand({ id: "toggle-card-mode", name: "Toggle Card Mode (full-screen verse cards)",
-      hotkeys: [{modifiers: ["Mod", "Alt"], key: "c"}],
       callback: async () => {
         const on = !this.settings.display.cardMode;
         await this.tooltip.setCardMode(on);
@@ -285,6 +290,11 @@ export default class ScriptureScribePlugin extends Plugin {
     this.addCommand({ id: "emphasis-recording-card", name: "Card: toggle note emphasis", callback: () => this.tooltip.card?.toggleEmphasis() });
     this.addCommand({ id: "contrast-recording-card", name: "Card: toggle contrast text", callback: () => this.tooltip.card?.toggleContrast() });
     this.addCommand({ id: "pin-recording-card", name: "Pin or unpin recording card", callback: () => this.tooltip.card?.togglePin() });
+    this.addCommand({ id: "search-bible", name: "Search the Bible",
+      callback: async () => {
+        const panel = await this.activatePanel();
+        panel?.focusSearch();
+      } });
     this.addCommand({ id: "search-strongs", name: "Search Strong's number",
       callback: async () => {
         const panel = await this.activatePanel();
@@ -335,7 +345,7 @@ export default class ScriptureScribePlugin extends Plugin {
           .setIcon("book-open")
           .onClick(async () => {
             const panel = await this.activatePanel();
-            panel?.setRef(ref, editor);
+            void panel?.setRef(ref, editor);
           }));
 
         menu.addItem(item => item
@@ -346,7 +356,7 @@ export default class ScriptureScribePlugin extends Plugin {
             const kjv = getKJVData();
             const key = `${ref.book} ${ref.chapter}:${ref.verseStart}`;
             const verseText: string =
-              (kjv as Record<string, string>)[key] ?? sel;
+              (kjv)[key] ?? sel;
             const citation = formatCitation(
               ref, verseText,
               this.settings.primaryTranslation,
@@ -361,18 +371,44 @@ export default class ScriptureScribePlugin extends Plugin {
           .setIcon("arrow-down-square")
           .onClick(() => {
             const style = this.settings.embedding.defaultStyle;
-            embedAllRefs(editor, style, this.settings);
+            void embedAllRefs(editor, style, this.settings);
           }));
       })
     );
 
-    console.log("ScriptureScribe loaded ✓");
+    console.debug("ScriptureScribe loaded ✓");
+  }
+
+  /** Downloads and unpacks the Bible data on first run, then reloads the plugin so every feature sees it. */
+  private async ensureBibleData(): Promise<void> {
+    const dir = this.manifest.dir!, adapter = this.app.vault.adapter;
+    if (this.disposed || await isDataInstalled(adapter, dir)) return;
+    const notice = new Notice(`ScriptureScribe: downloading the Bible data (${DATA_SIZE_MB} MB, one time)…`, 0);
+    try {
+      await installData(adapter, dir, (stage, percent) => {
+        if (stage === "install") notice.setMessage(`ScriptureScribe: installing the Bible data… ${percent}%`);
+      });
+    } catch (error) {
+      console.error("ScriptureScribe: Bible data download failed", error);
+      notice.setMessage("ScriptureScribe: couldn't download the Bible data. Check your connection; it will try again next time Obsidian starts.");
+      window.setTimeout(() => notice.hide(), 15000);
+      return;
+    }
+    notice.setMessage("ScriptureScribe: Bible data installed. Ready to study.");
+    window.setTimeout(() => notice.hide(), 6000);
+    if (this.disposed) return;
+    // Reload so the panel, tooltips and search start fresh with the data present.
+    const plugins = (this.app as any).plugins;
+    await plugins.disablePlugin(this.manifest.id);
+    await plugins.enablePlugin(this.manifest.id);
   }
 
   onunload(): void {
     this.disposed = true;
     clearDataLoader();
     stopVaultIndex();
+    document.body.removeClass("ss-reduce-motion");
+    document.body.setCssProps({ "--ss-ui-scale": "" });
     this.tooltip?.destroy();
     for (const view of this.panelViews) if (view.isOpen) void view.onClose();
     this.panelViews.clear();
@@ -397,10 +433,19 @@ export default class ScriptureScribePlugin extends Plugin {
     // BibleGateway instead, so a saved one falls back to the KJV rather than a mislabelled text.
     if (!translationInfo(this.settings.primaryTranslation)) this.settings.primaryTranslation = "KJV";
     setDefAdvanced(this.settings.morphology.uiMode === "advanced");
+    this.applyInterfacePrefs();
+  }
+
+  /** Interface text size and reduced motion apply to every ScriptureScribe surface through <body>. */
+  applyInterfacePrefs(): void {
+    const scale = Math.min(150, Math.max(80, Number(this.settings.display.uiTextScale) || 100)) / 100;
+    document.body.setCssProps({ "--ss-ui-scale": String(scale) });
+    document.body.toggleClass("ss-reduce-motion", this.settings.display.reduceMotion === true);
   }
 
   async saveSettings(): Promise<void> {
     await this.saveData(this.settings);
+    this.applyInterfacePrefs();
     if (this.tooltip) this.tooltip.settings = this.settings;
     const panel = this.getReadingPanel();
     if (panel) panel.settings = this.settings;
@@ -494,7 +539,7 @@ export default class ScriptureScribePlugin extends Plugin {
         const local = refs.filter(r => r.start < offset + text.length && r.end > offset).map(r => ({...r,
           start: Math.max(r.start - offset, 0), end: Math.min(r.end - offset, text.length),
           raw: text.slice(Math.max(r.start - offset, 0), Math.min(r.end - offset, text.length))}));
-        const strongs = [...text.matchAll(/\b[gh]\d{1,5}\b/gi)].map(m => ({start: m.index!, end: m.index! + m[0].length, text: m[0]}));
+        const strongs = [...text.matchAll(/\b[gh]\d{1,5}\b/gi)].map(m => ({start: m.index ?? 0, end: (m.index ?? 0) + m[0].length, text: m[0]}));
         if (local.length || strongs.length) this.wrapReadingMatches(tn, local, strongs, editor);
       }
     }
@@ -561,7 +606,7 @@ export default class ScriptureScribePlugin extends Plugin {
    */
   private sendToPanel(ref: ScriptureRef, editor: Editor | null): void {
     const panel = this.getReadingPanel();
-    panel?.setRef(ref, editor);
+    void panel?.setRef(ref, editor);
   }
 
   /**
@@ -608,7 +653,7 @@ export default class ScriptureScribePlugin extends Plugin {
                   : null;
     if (newSide && newSide !== this.settings.readingPanel.lastSide) {
       this.settings.readingPanel.lastSide = newSide;
-      this.saveSettings();
+      void this.saveSettings();
     }
   }
 
@@ -670,7 +715,7 @@ export default class ScriptureScribePlugin extends Plugin {
     this.scanExclusions = signature;
     this.scanStarted = true;
     this.scanPromise = buildVaultIndex(this.app.vault, exclusions, undefined,
-      this.manifest.dir!, () => this.disposed, !force, this.cacheIdentity).then(() => {
+      this.manifest.dir, () => this.disposed, !force, this.cacheIdentity).then(() => {
         if (!this.disposed) this.getReadingPanel()?.onVaultIndexReady();
       }).catch(error => {
         this.scanPromise = null;

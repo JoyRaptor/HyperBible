@@ -348,7 +348,7 @@ export async function buildVaultIndex(
       try { raw = await vault.adapter.read(cachePath); }
       catch { raw = await vault.adapter.read(`${pluginDir}/vault-index-cache.json`); }
       const cached = JSON.parse(raw);
-      if (cached.version === 5) for (const [path, record] of Object.entries(cached.files) as Array<[string, any]>) {
+      if (cached.version === 5) for (const [path, record] of Object.entries<any>(cached.files)) {
         const file = vault.getAbstractFileByPath(path);
         if (!(file instanceof TFile) || exclusions.some(f => path.startsWith(f.replace(/\/?$/, "/")))) continue;
         if (file.stat.mtime !== record.mtime || file.stat.size !== record.size) continue;
@@ -385,7 +385,7 @@ export async function buildVaultIndex(
   const cbs = _readyCbs.splice(0);
   for (const cb of cbs) cb();
 
-  console.log(
+  console.debug(
     `ScriptureScribe: vault index ready — ${_index.size} unique verses` +
     ` cited across ${total} notes`
   );

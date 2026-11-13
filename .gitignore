@@ -16,3 +16,7 @@ STEPBible-Data-TyndaleData/
 dist/
 LXX/
 scripts/.check-addresses.cjs
+
+# Generated at build time from node_modules (see esbuild.config.mjs)
+src/assets/wasm/
+semantic-runtime.js

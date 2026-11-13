@@ -1,8 +1,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const iconsDir = path.join(__dirname, 'assets', 'icons');
-const outFile = path.join(__dirname, 'iconRegistry.ts');
+const iconsDir = path.join(__dirname, '..', 'src', 'assets', 'icons');
+const outFile = path.join(__dirname, '..', 'src', 'iconRegistry.ts');
 
 if (!fs.existsSync(iconsDir)) {
     console.error("Icons directory not found: " + iconsDir);
@@ -10,7 +10,7 @@ if (!fs.existsSync(iconsDir)) {
 }
 
 const files = fs.readdirSync(iconsDir).filter(f => f.endsWith('.svg'));
-let tsContent = `// AUTO-GENERATED. Run 'node src/build-icons.js' to update.\n\n`;
+let tsContent = `// AUTO-GENERATED. Run 'node scripts/build-icons.js' to update.\n\n`;
 tsContent += `export function getIcon(name: string, size: number = 24): string {\n`;
 tsContent += `  switch(name) {\n`;
 

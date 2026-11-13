@@ -21,15 +21,20 @@ var stdin_exports = {};
 __export(stdin_exports, {
   BIBLE_BOOKS_NAMES: () => BIBLE_BOOKS_NAMES,
   DEFAULT_SETTINGS: () => DEFAULT_SETTINGS,
+  EXTERNAL_TRANSLATIONS: () => EXTERNAL_TRANSLATIONS,
   NT_BOOKS: () => NT_BOOKS,
   OT_BOOKS: () => OT_BOOKS,
   TFile: () => TFile,
+  TRANSLATIONS: () => TRANSLATIONS,
   VERSION_CODES: () => VERSION_CODES,
+  VOTD_ENTRIES: () => VOTD_ENTRIES,
   buildVaultIndex: () => buildVaultIndex,
   buildVerseHighlightStyle: () => buildVerseHighlightStyle,
   clearActiveInterlinear: () => clearActiveInterlinear,
   clearDataLoader: () => clearDataLoader,
+  clearScriptureCache: () => clearScriptureCache,
   configureDataLoader: () => configureDataLoader,
+  continuesAcrossBlank: () => continuesAcrossBlank,
   ensureData: () => ensureData,
   ensureKJVData: () => ensureKJVData,
   ensureVersificationData: () => ensureVersificationData,
@@ -46,9 +51,11 @@ __export(stdin_exports, {
   getLXXData: () => getLXXData,
   getNotePathsForVerse: () => getNotePathsForVerse,
   getNotesForVerse: () => getNotesForVerse,
+  getOnlineChapter: () => getOnlineChapter,
   getScripture: () => getScripture,
   getVaultHighlightTextColor: () => getVaultHighlightTextColor,
   getVaultIndex: () => getVaultIndex,
+  getVerseOfTheDay: () => getVerseOfTheDay,
   initLazyLoader: () => initLazyLoader,
   isVaultIndexReady: () => isVaultIndexReady,
   isVaultIndexScanning: () => isVaultIndexScanning,
@@ -57,7 +64,9 @@ __export(stdin_exports, {
   maskMarkdown: () => maskMarkdown,
   notePathToColor: () => notePathToColor,
   onVaultIndexReady: () => onVaultIndexReady,
+  parseBlockRun: () => parseBlockRun,
   parseScriptureRefs: () => parseScriptureRefs,
+  previewRef: () => previewRef,
   refToString: () => refToString,
   refToUrlParam: () => refToUrlParam,
   removeVaultIndexFile: () => removeVaultIndexFile,
@@ -73,7 +82,9 @@ __export(stdin_exports, {
   setSweteData: () => setSweteData,
   setVaultHighlightSettings: () => setVaultHighlightSettings,
   setVersificationData: () => setVersificationData,
+  sourceLabel: () => sourceLabel,
   stopVaultIndex: () => stopVaultIndex,
+  translationInfo: () => translationInfo,
   updateVaultIndexForFile: () => updateVaultIndexForFile,
   verseCount: () => verseCount
 });
@@ -200,8 +211,12 @@ var verseCounts_default = { Genesis: [31, 25, 24, 26, 32, 22, 24, 22, 29, 32, 32
 // src/parser.ts
 var counts = verseCounts_default;
 var metadata = new Map(BIBLE_BOOKS.map((b) => [b.name, b]));
+var NUMBERED_FAMILIES = new Set(BIBLE_BOOKS.flatMap((b) => {
+  const base = b.name.match(/^[1-4] (.+)$/)?.[1];
+  return base ? [b.name, base, ...BIBLE_BOOKS.filter((o) => o.name === base).map((o) => o.name)] : [];
+}));
 var DASH = "[-\u2010\u2011\u2012\u2013\u2014\u2015\u2212\uFE63\uFF0D]";
-var address = `(\\d{1,3})(?:[:.](\\d{1,3})(?:[abc]|ff?)?)?(?:[ \\t]*${DASH}[ \\t]*(\\d{1,3})(?:[:.](\\d{1,3}))?(?:[abc]|ff?)?)?(?![\\w:])`;
+var address = `(\\d{1,3})(?:[:.](\\d{1,3})(?:[abc]|ff?)?)?(?:[ \\t]*${DASH}[ \\t]*(\\d{1,3})(?:[:.](\\d{1,3}))?(?:[abc]|ff?)?)?(?!\\w|:\\d)`;
 var escapeRE = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 var names = new Map(BOOK_LOOKUP);
 for (const [alias, book] of BOOK_LOOKUP) {
@@ -214,10 +229,35 @@ for (const [alias, book] of BOOK_LOOKUP) {
     names.set(`${prefix.toLowerCase()} ${m[2]}`, book);
   }
 }
+var VERSE_ONLY_CODES = /* @__PURE__ */ new Set();
+for (const [code, book] of Object.entries({
+  deu: "Deuteronomy",
+  rut: "Ruth",
+  sng: "Song of Solomon",
+  jol: "Joel",
+  amo: "Amos",
+  oba: "Obadiah",
+  nam: "Nahum",
+  mat: "Matthew",
+  mrk: "Mark",
+  luk: "Luke",
+  joh: "John",
+  act: "Acts"
+})) {
+  if (!names.has(code)) {
+    names.set(code, book);
+    VERSE_ONLY_CODES.add(code);
+  }
+}
 var bookPattern = [...names.keys()].sort((a, b) => b.length - a.length).map((n) => escapeRE(n).replace(/\s+/g, "[ \\t]+")).join("|");
 var primaryRE = new RegExp(`\\b(${bookPattern})\\.?([ \\t]*)${address}`, "gi");
 var continuationRE = new RegExp(`^[ \\t]*;[ \\t]*${address}`, "i");
 var markerRE = new RegExp(`\\b(?:vv?\\.?|ver\\.?|verses?)[ \\t]*(\\d{1,3})(?:[abc]|ff?)?(?:[ \\t]*${DASH}[ \\t]*(\\d{1,3})(?:[abc]|ff?)?)?(?!\\w)`, "g");
+var LIST_ITEM = "[ \\t]*(?:[-*+]|\\d+[.)])[ \\t]";
+var LIST_AFTER_COLON = new RegExp(`^[^\\n]*:[ \\t]*\\r?\\n[ \\t]*\\r?\\n(?:${LIST_ITEM}[^\\n]*\\r?\\n)*${LIST_ITEM}[^\\n]*$`);
+function continuesAcrossBlank(above, below) {
+  return /:[ \t]*$/.test(above) && new RegExp(`^${LIST_ITEM}`).test(below);
+}
 function maskMarkdown(text) {
   const blank = (s) => s.replace(/[^\r\n]/g, " ");
   let masked = text.replace(/^(?:\uFEFF)?---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[^\S\r\n]*(?:\r?\n|$)/, blank);
@@ -269,9 +309,11 @@ function parseScriptureRefs(text, translation = "KJV") {
   let m;
   while (m = primaryRE.exec(scan)) {
     const book = names.get(m[1].toLowerCase().replace(/\s+/g, " "));
-    if (/\b(?:[1-4]|I{1,3}|IV|First|Second|Third|Fourth|[1-4](?:st|nd|rd|th))[ \t]+$/i.test(scan.slice(Math.max(0, m.index - 14), m.index)))
+    if (NUMBERED_FAMILIES.has(book) && /(?:^|[^\d:.])\b(?:[1-4]|I{1,3}|IV|First|Second|Third|Fourth|[1-4](?:st|nd|rd|th))[ \t]+$/i.test(scan.slice(Math.max(0, m.index - 14), m.index)))
       continue;
     if (!m[2] && !m[4])
+      continue;
+    if (!m[4] && VERSE_ONLY_CODES.has(m[1].toLowerCase()))
       continue;
     const ref = makeRef(book, m.slice(3, 7), m.index, primaryRE.lastIndex, text);
     if (!valid(ref, translation))
@@ -310,7 +352,9 @@ function parseScriptureRefs(text, translation = "KJV") {
       continue;
     const gap = scan.slice(anchor.end, m.index);
     const anchorLine = scan.slice(scan.lastIndexOf("\n", anchor.start) + 1, anchor.start);
-    if (/\n[ \t]*\r?\n|(?:^|\n)[ \t]*#{1,6}[ \t]/.test(gap) || /\n/.test(gap) && /^\s*#{1,6}\s/.test(anchorLine))
+    if (/(?:^|\n)[ \t]*#{1,6}[ \t]/.test(gap) || /\n/.test(gap) && /^\s*#{1,6}\s/.test(anchorLine))
+      continue;
+    if (/\n[ \t]*\r?\n/.test(gap) && !LIST_AFTER_COLON.test(gap))
       continue;
     const ref = {
       book: anchor.book,
@@ -325,6 +369,20 @@ function parseScriptureRefs(text, translation = "KJV") {
       results.push(ref);
   }
   return results.sort((a, b) => a.start - b.start);
+}
+function parseBlockRun(blocks, leadIn = "", translation = "KJV") {
+  let context = leadIn;
+  return blocks.map(({ text, isolated }) => {
+    const prefix = isolated || !context ? "" : context + "\n";
+    const refs = parseScriptureRefs(prefix + text, translation).filter((r) => r.start >= prefix.length).map((r) => ({ ...r, start: r.start - prefix.length, end: r.end - prefix.length }));
+    context = isolated ? "" : prefix + text;
+    if (context.length > 6e3)
+      context = context.slice(context.indexOf("\n", context.length - 6e3) + 1);
+    return refs;
+  });
+}
+function previewRef(ref) {
+  return ref.chapterOnly ? { ...ref, chapterOnly: false, chapterEnd: void 0, verseStart: 1, verseEnd: void 0, additionalVerses: void 0 } : ref;
 }
 function expandRef(ref) {
   const verses = [];
@@ -495,6 +553,107 @@ function mapToHebrew(ref) {
   return ref;
 }
 
+// src/settings.ts
+var DEFAULT_SETTINGS = {
+  primaryTranslation: "KJV",
+  offlineFallback: true,
+  favoriteTranslations: ["KJV", "LXX", "ESV", "NIV", "NASB", "NKJV"],
+  hoverSettings: {
+    showVersionToggle: true,
+    showEmbedOptions: true,
+    triggerDelayMs: 300
+  },
+  embedding: {
+    defaultStyle: "quote",
+    autoInsertCitation: true,
+    includeVersionBadge: true
+  },
+  display: {
+    tooltipStyle: "auto",
+    interlinearDisplay: "auto",
+    interlinearLanguage: "both",
+    cardShowTranslit: true,
+    cardShowEnglish: true,
+    cardShowStrongs: true,
+    referenceClickBehavior: "both",
+    useBookColors: true,
+    cardMode: false,
+    cardSkin: "",
+    cardTrigger: "always",
+    cardHideCursor: true,
+    reduceMotion: false,
+    uiTextScale: 100
+  },
+  readingPanel: {
+    lastSide: "right"
+  },
+  crossRefs: {
+    showLessCount: 3,
+    expanded: false
+  },
+  apiKeys: {
+    bibleGateway: ""
+  },
+  excludedFolders: [],
+  vaultScan: {
+    useGlobalExclusions: true,
+    additionalExclusions: []
+  },
+  vaultHighlight: {
+    opacity: 88,
+    textColor: "auto"
+  },
+  bibleText: {
+    fontSize: 15,
+    fontFamily: "default"
+  },
+  verseOfTheDay: {
+    enabled: true,
+    algorithm: "deterministic",
+    showOnStartup: true
+  },
+  citation: {
+    format: "plain",
+    includeVersion: true
+  },
+  morphology: {
+    enabled: true,
+    uiMode: "simple",
+    showTeachingNotes: true,
+    grammarLevel: "learner"
+  }
+};
+var VERSION_CODES = {
+  KJV: "KJV",
+  LXX: "LXX",
+  ESV: "ESV",
+  NIV: "NIV",
+  NASB: "NASB1995",
+  NKJV: "NKJV",
+  NLT: "NLT",
+  CSB: "CSB",
+  AMP: "AMP",
+  MSG: "MSG",
+  NRSV: "NRSV",
+  TLV: "TLV",
+  WEB: "WEB",
+  ASV: "ASV",
+  YLT: "YLT",
+  DARBY: "DARBY",
+  DRA: "DRA"
+};
+var TRANSLATIONS = [
+  { id: "KJV", name: "King James Version" },
+  { id: "LXX", name: "Septuagint (Swete, Greek)", note: "Old Testament" },
+  { id: "WEB", name: "World English Bible", api: "web" },
+  { id: "ASV", name: "American Standard Version", api: "asv" },
+  { id: "YLT", name: "Young's Literal Translation", api: "ylt", note: "New Testament" },
+  { id: "DARBY", name: "Darby Bible", api: "darby" },
+  { id: "DRA", name: "Douay-Rheims", api: "dra" }
+];
+var EXTERNAL_TRANSLATIONS = ["ESV", "NIV", "NASB", "NKJV", "NLT", "CSB", "NRSV", "AMP", "MSG", "TLV"];
+var translationInfo = (id) => TRANSLATIONS.find((t) => t.id === id);
+
 // src/semanticSearch.ts
 var verseRefs = null;
 function setVerseRefs(refs) {
@@ -502,207 +661,1013 @@ function setVerseRefs(refs) {
     verseRefs = refs;
 }
 
-// src/morphParser.ts
-var GR_FUNCTION = {
-  "V": { tech: "Verb", plain: "action word" },
-  "N": { tech: "Noun", plain: "person/place/thing" },
-  "A": { tech: "Adjective", plain: "describing word" },
-  "ADV": { tech: "Adverb", plain: "describes how/when" },
-  "PREP": { tech: "Preposition", plain: "relationship (in/with/by)" },
-  "CONJ": { tech: "Conjunction", plain: "connecting word (and/but)" },
-  "T": { tech: "Article", plain: "the" },
-  "P": { tech: "Pronoun", plain: "proxy (he/she/it/they)" },
-  "I": { tech: "Interjection", plain: "expression" },
-  "X": { tech: "Particle", plain: "grammatical marker" }
+// src/grammar.ts
+var T = (term, kind, short, plain, learn, weight = 0, tile) => ({ term, kind, short, plain, learn, weight, tile });
+var PERSON = {
+  "1": T(
+    "1st person",
+    "person",
+    "I / we",
+    "the speaker (I, we)",
+    `Who is doing it: 1st person is the speaker \u2014 "I" or "we". Greek and Hebrew usually build this into the verb's ending, so a single word like \u03C0\u03B9\u03C3\u03C4\u03B5\u03CD\u03C9 already means "I believe".`
+  ),
+  "2": T(
+    "2nd person",
+    "person",
+    "you",
+    "the listener (you)",
+    '2nd person is the one being spoken to \u2014 "you". Greek and Hebrew both show whether "you" is one person or many, which English "you" hides.'
+  ),
+  "3": T(
+    "3rd person",
+    "person",
+    "he / she / it / they",
+    "someone else (he, she, it, they)",
+    '3rd person is someone or something being talked about \u2014 "he", "she", "it" or "they".'
+  )
+};
+var NUMBER = {
+  S: T(
+    "Singular",
+    "number",
+    "one",
+    "just one",
+    'Singular means one. When English "you" is ambiguous, the Greek or Hebrew singular shows it is spoken to one person.'
+  ),
+  P: T(
+    "Plural",
+    "number",
+    "more than one",
+    "more than one",
+    'Plural means more than one. A plural "you" is often addressed to a whole church or nation, not one person.'
+  ),
+  D: T(
+    "Dual",
+    "number",
+    "a pair",
+    "a pair (two)",
+    "Hebrew has a special form for pairs \u2014 two hands, two eyes, a pair of things."
+  )
+};
+var GENDER_LEARN = "Grammatical gender is about a word's form, not always about male or female: \u03BB\u03CC\u03B3\u03BF\u03C2 (word) is masculine, \u03C0\u03BD\u03B5\u1FE6\u03BC\u03B1 (spirit) is neuter. Matching genders show which words belong together.";
+var GENDER = {
+  M: T("Masculine", "gender", "masculine form", "masculine form", GENDER_LEARN),
+  F: T("Feminine", "gender", "feminine form", "feminine form", GENDER_LEARN),
+  N: T("Neuter", "gender", "neuter form", "neither masculine nor feminine", GENDER_LEARN),
+  C: T(
+    "Common",
+    "gender",
+    "either gender",
+    "either gender (same form for both)",
+    'Common gender: the same form is used whether the subject is male or female, as with Hebrew "I".'
+  ),
+  B: T(
+    "Both",
+    "gender",
+    "either gender",
+    "either gender",
+    "This noun can be treated as masculine or feminine."
+  )
+};
+var GR_POS = {
+  N: T(
+    "Noun",
+    "part of speech",
+    "names a person, place, thing or idea",
+    "a naming word",
+    "A noun names something: a person (Peter), a place (Jerusalem), a thing (bread) or an idea (grace). Greek nouns change their endings to show the job they do in the sentence.",
+    1,
+    "naming word"
+  ),
+  V: T(
+    "Verb",
+    "part of speech",
+    "an action or state",
+    "a doing word",
+    "A verb tells what happens or what something is: believe, go, is. One Greek verb packs in a lot: who does it, how the action is viewed, and whether it's a statement, a wish or a command.",
+    1,
+    "doing word"
+  ),
+  A: T(
+    "Adjective",
+    "part of speech",
+    "describes a noun",
+    "a describing word",
+    "An adjective describes a noun: good, holy, eternal. In Greek it matches its noun's case, number and gender, which shows which noun it belongs to.",
+    1,
+    "describing"
+  ),
+  T: T(
+    "Article",
+    "part of speech",
+    '"the"',
+    'the word "the"',
+    `Greek has a word for "the" but none for "a". It changes form to match its noun and can point to something specific or already known. When it's missing, translators often add "a".`,
+    2,
+    '"the"'
+  ),
+  P: T(
+    "Personal pronoun",
+    "part of speech",
+    "I, you, he, she, it",
+    "a stand-in word (I, you, he)",
+    `A pronoun stands in for a noun: I, you, he, they. Greek usually leaves "I" and "you" unsaid because the verb's ending already says it \u2014 so a written-out \u1F10\u03B3\u03CE ("I") often adds emphasis.`,
+    2,
+    "stand-in"
+  ),
+  R: T(
+    "Relative pronoun",
+    "part of speech",
+    "who, which, that",
+    "a linking word (who, which)",
+    'A relative pronoun begins a description of something just mentioned: "the one who believes".',
+    1,
+    "who/which"
+  ),
+  C: T(
+    "Reciprocal pronoun",
+    "part of speech",
+    "one another",
+    'an "each other" word',
+    '"One another": "love one another". It always involves more than one person.',
+    2,
+    "each other"
+  ),
+  D: T(
+    "Demonstrative pronoun",
+    "part of speech",
+    "this, that",
+    "a pointing word (this, that)",
+    'Points to something: "this" (near) or "that" (far). It often marks what the writer wants in focus.',
+    1,
+    "pointing"
+  ),
+  K: T(
+    "Correlative pronoun",
+    "part of speech",
+    "such, so great",
+    "a matching word (such, so much)",
+    'Compares or matches: "such", "so great", "as many as".',
+    1,
+    "matching"
+  ),
+  I: T(
+    "Interrogative pronoun",
+    "part of speech",
+    "who? what? which?",
+    "a question word (who? what?)",
+    'Asks a question: "who?", "what?", "why?".',
+    1,
+    "question"
+  ),
+  X: T(
+    "Indefinite pronoun",
+    "part of speech",
+    "someone, anyone",
+    'a "someone" word',
+    'Someone or something not named: "if anyone\u2026", "a certain man".',
+    1,
+    "someone"
+  ),
+  Q: T(
+    "Correlative-interrogative pronoun",
+    "part of speech",
+    "how great? what kind?",
+    'a "what sort?" word',
+    'Asks or compares quality or amount: "how great?", "what kind of?".',
+    1,
+    "what sort"
+  ),
+  F: T(
+    "Reflexive pronoun",
+    "part of speech",
+    "myself, himself",
+    'a "self" word',
+    'Points back to the subject: "he humbled himself".',
+    2,
+    "self word"
+  ),
+  S: T(
+    "Possessive pronoun",
+    "part of speech",
+    "my, your, our",
+    'a "whose" word (my, your)',
+    'Shows whose something is: "my", "your", "our".',
+    1,
+    "whose"
+  ),
+  ADV: T(
+    "Adverb",
+    "part of speech",
+    "how, when, where",
+    "a how/when/where word",
+    "An adverb tells how, when or where something happens: now, truly, there, quickly.",
+    1,
+    "how/when"
+  ),
+  PREP: T(
+    "Preposition",
+    "part of speech",
+    "in, into, from, with",
+    "a position word (in, with, from)",
+    'A preposition shows how things relate: in, into, through, with. The case of the noun after it can change the meaning: \u03B4\u03B9\u03AC with the genitive means "through", with the accusative "because of".',
+    2,
+    "position"
+  ),
+  CONJ: T(
+    "Conjunction",
+    "part of speech",
+    "and, but, for, therefore",
+    "a joining word (and, but)",
+    'A conjunction joins words or ideas. Small ones carry the argument: \u03B3\u03AC\u03C1 ("for") gives a reason, \u03BF\u1F56\u03BD ("therefore") draws a conclusion, \u03B4\u03AD often marks the next step.',
+    2,
+    "joining"
+  ),
+  COND: T(
+    "Conditional",
+    "part of speech",
+    "if",
+    'an "if" word',
+    `Begins a condition: "if you love me\u2026". Greek has several kinds of "if" sentences, and the verb's mood shows how real or likely the speaker treats the condition.`,
+    3,
+    '"if"'
+  ),
+  PRT: T(
+    "Particle",
+    "part of speech",
+    "a small word of tone or emphasis",
+    "a small helper word",
+    `Particles add tone, emphasis or logic \u2014 "indeed", "then", "surely". They're often hard to translate but shape how a sentence feels.`,
+    1,
+    "helper"
+  ),
+  INJ: T(
+    "Interjection",
+    "part of speech",
+    "an exclamation",
+    "an exclamation (oh! look!)",
+    'An exclamation that grabs attention: \u1F30\u03B4\u03BF\u03CD, "behold!" \u2014 "look at this!"',
+    2,
+    "exclaim"
+  ),
+  ARAM: T(
+    "Aramaic word",
+    "borrowed word",
+    "an Aramaic word",
+    "a word in Aramaic (the language Jesus spoke)",
+    'An Aramaic word kept as it was spoken, like \u1F08\u03B2\u03B2\u03AC ("Father") or \u03C4\u03B1\u03BB\u03B9\u03B8\u03B1 \u03BA\u03BF\u03C5\u03BC ("little girl, arise").',
+    3,
+    "Aramaic"
+  ),
+  HEB: T(
+    "Hebrew word",
+    "borrowed word",
+    "a Hebrew word",
+    "a word kept in Hebrew",
+    'A Hebrew word written in Greek letters, like \u1F00\u03BC\u03AE\u03BD ("amen") or \u1F61\u03C3\u03B1\u03BD\u03BD\u03AC ("hosanna").',
+    3,
+    "Hebrew"
+  )
+};
+var GR_TAGS = {
+  P: T("Personal name", "word type", "a person's name", "a person's name", "This word is a person's name."),
+  L: T("Place name", "word type", "a place name", "the name of a place", "This word is the name of a place."),
+  T: T(
+    "Title",
+    "word type",
+    "a title",
+    "a title (like Lord or Christ)",
+    'A title rather than an ordinary noun \u2014 words like "Christ" or "Lord" used as a name of honor.',
+    1
+  ),
+  G: T("People group", "word type", "a nationality or group", "the name of a people", "Names a people group or where someone is from."),
+  PG: T("People group", "word type", "people named after a person", "a family or tribe", "Names a people group descended from a person, like the Israelites."),
+  LG: T("People group", "word type", "people from a place", "people from a place", "Names people from a place, like a Samaritan or a Galilean."),
+  LI: T("Place name", "word type", "a place name (unchanging)", "the name of a place", "A place name that doesn't change its ending."),
+  C: T(
+    "Comparative",
+    "degree",
+    "more, -er",
+    "more (bigger, better)",
+    'The comparing form: "greater", "more". Jesus says John the Baptist is \u03BC\u03B5\u03AF\u03B6\u03C9\u03BD \u2014 "greater".',
+    2
+  ),
+  S: T("Superlative", "degree", "most, -est", "the most (biggest, best)", 'The highest degree: "greatest", "least", "most".', 2),
+  N: T(
+    "Negative",
+    "word type",
+    "not, no",
+    'a "not" word',
+    'Greek has two words for "not": \u03BF\u1F50 for plain facts, \u03BC\u03AE with wishes, commands and possibilities. A question with \u03BF\u1F50 expects "yes"; one with \u03BC\u03AE expects "no". Together, \u03BF\u1F50 \u03BC\u03AE is the strongest denial: "never, ever".',
+    4
+  ),
+  I: T("Question", "word type", "asks a question", "a question word", 'This word asks a question: "why?", "where?", "is it\u2026?"', 1),
+  ARAM: T("Aramaic word", "borrowed word", "an Aramaic word", "a word in Aramaic", "Kept in Aramaic, the everyday language of Jesus' time.", 2),
+  HEB: T("Hebrew word", "borrowed word", "a Hebrew word", "a word kept in Hebrew", 'A Hebrew word written in Greek letters, like "amen" or "hallelujah".', 2)
+};
+var GR_INDECL = {
+  PRI: T(
+    "Indeclinable name",
+    "word type",
+    "a name that never changes form",
+    "a name (its ending never changes)",
+    "Many Hebrew names, like \u1F08\u03B2\u03C1\u03B1\u03AC\u03BC or \u0394\u03B1\u03C5\u03AF\u03B4, were brought into Greek without Greek endings, so their form never changes \u2014 the surrounding words show their role."
+  ),
+  NUI: T("Indeclinable number", "word type", "a number that never changes form", "a number (it never changes form)", "A number word whose form stays the same in every use."),
+  OI: T("Indeclinable", "word type", "never changes form", "a word whose ending never changes", "A word whose form stays the same in every use."),
+  LI: T("Indeclinable place name", "word type", "a place name that never changes form", "the name of a place", "A place name whose form stays the same.")
 };
 var GR_TENSE = {
-  "P": { tech: "Present", plain: "ongoing action" },
-  "I": { tech: "Imperfect", plain: "ongoing action in the past" },
-  "F": { tech: "Future", plain: "action yet to happen" },
-  "A": { tech: "Aorist", plain: "completed action (snapshot)" },
-  "R": { tech: "Perfect", plain: "completed with ongoing effect" },
-  "L": { tech: "Pluperfect", plain: "had already been completed" }
+  P: T(
+    "Present",
+    "tense",
+    "ongoing action",
+    "happening, and keeps happening",
+    `Shows the action as ongoing or repeated \u2014 a moving picture. "Whoever believes" (present) describes someone who keeps on believing. In statements it's usually present time.`,
+    2
+  ),
+  I: T(
+    "Imperfect",
+    "tense",
+    "ongoing action in the past",
+    "was happening, again and again",
+    'Ongoing action in the past \u2014 "they were following him" \u2014 or something done again and again: "he used to teach in the temple".',
+    4
+  ),
+  F: T("Future", "tense", "action to come", "will happen", 'Action still to come: "he will save his people".', 3),
+  A: T(
+    "Aorist",
+    "tense",
+    "action seen as a whole",
+    "it happened (the whole event at once)",
+    `Greek's plain way to report an event: the action seen as one whole, like a snapshot, without saying whether it lasted. In statements it's usually past ("God so loved"). An aorist command means "do this" \u2014 start, and do it.`,
+    4
+  ),
+  R: T(
+    "Perfect",
+    "tense",
+    "completed, with lasting results",
+    "done \u2014 and it still stands",
+    'A finished action whose results remain. \u03B3\u03AD\u03B3\u03C1\u03B1\u03C0\u03C4\u03B1\u03B9, "it is written", means it was written and still stands written. "It is finished" (\u03C4\u03B5\u03C4\u03AD\u03BB\u03B5\u03C3\u03C4\u03B1\u03B9) is a perfect: done, and done for good.',
+    6
+  ),
+  L: T(
+    "Pluperfect",
+    "tense",
+    "had been done, results then in place",
+    "had already been done",
+    'An action already complete at some point in the past, with its results in place then: "he had come".',
+    5
+  )
 };
+var GR_SECOND = T(
+  "Second form",
+  "form",
+  "an older-style form, same meaning",
+  "an older way of spelling this form",
+  'Some verbs build this tense on an older stem ("second aorist" or "second perfect"). It looks different but means the same as the regular form.'
+);
 var GR_VOICE = {
-  "A": { tech: "Active", plain: "subject does the action" },
-  "M": { tech: "Middle", plain: "subject acts on/for self" },
-  "P": { tech: "Passive", plain: "subject receives the action" },
-  "D": { tech: "Deponent", plain: "passive form, active meaning" }
+  A: T("Active", "voice", "the subject does it", "someone does it", 'The subject does the action: "Jesus wept".', 1),
+  M: T(
+    "Middle",
+    "voice",
+    "the subject acts for or on itself",
+    "does it for themselves",
+    `A voice English doesn't have: the subject is involved in its own action \u2014 "he washed himself", "she chose for herself", "they ask for themselves".`,
+    4
+  ),
+  P: T(
+    "Passive",
+    "voice",
+    "the subject receives the action",
+    "it was done to them",
+    `The subject receives the action: "he was raised". When the doer isn't named, the Bible often leaves God as the one acting \u2014 sometimes called the "divine passive".`,
+    4
+  ),
+  E: T(
+    "Middle or passive",
+    "voice",
+    "middle and passive look alike here",
+    "done for themselves, or done to them",
+    "In some tenses the middle and passive look the same; the context decides whether the subject acts for itself or receives the action.",
+    3
+  ),
+  D: T(
+    "Middle deponent",
+    "voice",
+    "middle in form, active in meaning",
+    "someone does it (the form just looks different)",
+    'Some verbs only have middle forms but mean an ordinary action \u2014 \u1F14\u03C1\u03C7\u03BF\u03BC\u03B1\u03B9, "I come". Read it like an active verb.',
+    2
+  ),
+  O: T(
+    "Passive deponent",
+    "voice",
+    "passive in form, active in meaning",
+    "someone does it (the form just looks different)",
+    'Some verbs use passive forms with an ordinary active meaning \u2014 \u1F00\u03C0\u03B5\u03BA\u03C1\u03AF\u03B8\u03B7, "he answered". Read it like an active verb.',
+    2
+  ),
+  N: T(
+    "Middle or passive deponent",
+    "voice",
+    "middle/passive in form, active in meaning",
+    "someone does it (the form just looks different)",
+    "This verb's forms look middle or passive, but its meaning is an ordinary action. Read it like an active verb.",
+    2
+  ),
+  Q: T("Impersonal active", "voice", '"it" does it', '"it" does it (it rains)', 'An impersonal verb: "it is necessary", "it rains".', 1),
+  X: T("No voice", "voice", "no voice shown", "no voice shown", "This form doesn't mark voice.", 0)
 };
 var GR_MOOD = {
-  "I": { tech: "Indicative", plain: "stated as fact" },
-  "S": { tech: "Subjunctive", plain: "possibility/purpose" },
-  "O": { tech: "Optative", plain: "wish/remote possibility" },
-  "M": { tech: "Imperative", plain: "command" },
-  "N": { tech: "Infinitive", plain: "to [act]" },
-  "P": { tech: "Participle", plain: "action used as description" }
+  I: T(
+    "Indicative",
+    "mood",
+    "a statement of fact",
+    "says it is so",
+    'Presents something as real \u2014 a statement or a question about fact: "God is love".',
+    1
+  ),
+  S: T(
+    "Subjunctive",
+    "mood",
+    "possible, intended or wished",
+    "might, could, so that, let us",
+    'Something possible, intended or urged: "so that he might save", "let us go". With \u03BF\u1F50 \u03BC\u03AE it becomes the strongest Greek denial: "will never, ever".',
+    5
+  ),
+  O: T("Optative", "mood", "a wish", "may it be", `A wish or a remote possibility. \u03BC\u1F74 \u03B3\u03AD\u03BD\u03BF\u03B9\u03C4\u03BF, "may it never be!", is Paul's famous one.`, 6),
+  M: T(
+    "Imperative",
+    "mood",
+    "a command",
+    "do it! (a command)",
+    'A command or request. A present command often means "keep doing it" (or "stop doing it" with \u03BC\u03AE); an aorist command means "do it" \u2014 this, now, as a whole.',
+    6
+  ),
+  N: T("Infinitive", "mood", 'the "to \u2026" form', "to do", 'The verb used like a noun: "to live is Christ". It often shows purpose or result.', 4),
+  P: T(
+    "Participle",
+    "mood",
+    'an "-ing" word that describes',
+    "doing (describes someone or something)",
+    'A verb used like an adjective: "the believing one" \u2014 "whoever believes". It has case, number and gender like a noun, which shows who it describes.',
+    5
+  ),
+  R: T(
+    "Imperatival participle",
+    "mood",
+    "a participle used as a command",
+    'an "-ing" word used as a command',
+    'A participle that works like a command: "abhorring what is evil" in Romans 12.',
+    5
+  )
 };
 var GR_CASE = {
-  "N": { tech: "Nominative", plain: "subject" },
-  "G": { tech: "Genitive", plain: "possessive (of/from)" },
-  "D": { tech: "Dative", plain: "indirect object (to/for/by)" },
-  "A": { tech: "Accusative", plain: "direct object" },
-  "V": { tech: "Vocative", plain: "direct address" }
-};
-var GR_PERSON = {
-  "1": { tech: "1st Person", plain: "I/we" },
-  "2": { tech: "2nd Person", plain: "you" },
-  "3": { tech: "3rd Person", plain: "he/she/it/they" }
-};
-var GR_NUMBER = {
-  "S": { tech: "Singular", plain: "one" },
-  "P": { tech: "Plural", plain: "many" }
-};
-var GR_GENDER = {
-  "M": { tech: "Masculine", plain: "masc." },
-  "F": { tech: "Feminine", plain: "fem." },
-  "N": { tech: "Neuter", plain: "neut." }
-};
-var HB_POS = {
-  "V": { tech: "Verb", plain: "action word" },
-  "N": { tech: "Noun", plain: "person/place/thing" },
-  "A": { tech: "Adjective", plain: "describing word" },
-  "P": { tech: "Pronoun", plain: "proxy (he/she/it)" },
-  "R": { tech: "Preposition", plain: "relationship" },
-  "C": { tech: "Conjunction", plain: "connecting word" },
-  "T": { tech: "Particle", plain: "marker" },
-  "D": { tech: "Adverb", plain: "describes action" }
+  N: T(
+    "Nominative",
+    "case",
+    "the subject",
+    "the one doing it (who? what?)",
+    'Marks the subject \u2014 who or what does the action: "God so loved". Also used for names and titles.',
+    1
+  ),
+  G: T(
+    "Genitive",
+    "case",
+    "of, from",
+    '"of" \u2014 belongs to or comes from',
+    `Usually "of": it shows belonging, source or description. "The love of God" can mean God's love for us or our love for God \u2014 the genitive leaves room for both, and context decides.`,
+    3
+  ),
+  D: T(
+    "Dative",
+    "case",
+    "to, for, by, with",
+    "to or for someone; by means of",
+    'The receiver, the means or the place: "to him", "by grace", "in the Spirit".',
+    2
+  ),
+  A: T(
+    "Accusative",
+    "case",
+    "the direct object",
+    "the one it is done to",
+    'Marks what receives the action: "God so loved the world". After some prepositions it shows motion toward.',
+    1
+  ),
+  V: T("Vocative", "case", "direct address", "calling someone (O Lord!)", 'Used to call or address someone directly: "Father!", "O Lord".', 2)
 };
 var HB_STEM = {
-  "q": { tech: "Qal", plain: "simple action" },
-  "N": { tech: "Niphal", plain: "simple passive/reflexive" },
-  "p": { tech: "Piel", plain: "intensive action" },
-  "P": { tech: "Pual", plain: "intensive passive" },
-  "h": { tech: "Hiphil", plain: "causing action" },
-  "H": { tech: "Hophal", plain: "caused action (passive)" },
-  "t": { tech: "Hithpael", plain: "intensive reflexive" }
+  q: T(
+    "Qal",
+    "stem",
+    "simple action",
+    "the plain, basic meaning",
+    `The basic form of a Hebrew verb: "he wrote", "he broke". Most Hebrew verbs appear in the Qal. Hebrew changes a verb's meaning by building it on different stems.`,
+    1
+  ),
+  N: T(
+    "Niphal",
+    "stem",
+    "passive or reflexive",
+    "it was done, or done to oneself",
+    'Usually the passive or reflexive of the basic meaning: "was broken", "hid himself".',
+    4
+  ),
+  p: T(
+    "Piel",
+    "stem",
+    "intensive, or bringing about a state",
+    "done strongly, or made to be",
+    'Often makes the action thorough or brings a state about: "broke" becomes "smashed to pieces"; "be holy" becomes "make holy".',
+    5
+  ),
+  P: T("Pual", "stem", "passive of the Piel", "was done strongly to it", 'The passive of the Piel: "was made holy", "was praised".', 5),
+  h: T(
+    "Hiphil",
+    "stem",
+    "causative",
+    "made it happen",
+    'Causes someone to do something: "he heard" becomes "he made them hear" (announced); "he lived" becomes "he kept alive".',
+    5
+  ),
+  H: T("Hophal", "stem", "passive of the Hiphil", "was made to (it was caused)", 'The passive of the Hiphil: "was caused to\u2026", "was made to lie down".', 5),
+  t: T(
+    "Hithpael",
+    "stem",
+    "reflexive or back-and-forth",
+    "did it to themselves",
+    'Action done to oneself or again and again: "sanctified himself", "prayed", "walked to and fro".',
+    5
+  ),
+  v: T(
+    "Hishtaphel",
+    "stem",
+    "a rare reflexive stem",
+    "bowed down (a special form)",
+    'A rare stem used for one important verb: \u05D4\u05B4\u05E9\u05B0\u05C1\u05EA\u05B7\u05BC\u05D7\u05B2\u05D5\u05B8\u05D4, "to bow down, to worship".',
+    5
+  ),
+  Q: T("Qal passive", "stem", "simple passive", "it was done (simply)", "An old simple passive of the basic meaning.", 3),
+  o: T("Polel", "stem", "intensive (rare form)", "done strongly", "A less common shape of the intensive stem (like the Piel).", 4),
+  O: T("Polal", "stem", "intensive passive (rare)", "was done strongly to it", "The passive of the Polel.", 4),
+  r: T("Hithpolel", "stem", "reflexive (rare)", "did it to themselves", "A less common shape of the reflexive stem (like the Hithpael).", 4),
+  m: T("Poel", "stem", "intensive (rare form)", "done strongly", "A less common shape of the intensive stem.", 4),
+  M: T("Poal", "stem", "intensive passive (rare)", "was done strongly to it", "The passive of the Poel.", 4),
+  k: T("Palel", "stem", "intensive (rare form)", "done strongly", "A rare intensive stem.", 4),
+  K: T("Pulal", "stem", "intensive passive (rare)", "was done strongly to it", "A rare intensive passive stem.", 4),
+  l: T("Pilpel", "stem", "repeated or intensive", "done again and again", "Repeats part of the root to show repeated or intense action.", 4),
+  L: T("Polpal", "stem", "passive of the Pilpel", "was done again and again to it", "The passive of the Pilpel.", 4),
+  f: T("Hithpalpel", "stem", "reflexive of the Pilpel", "did it again and again to themselves", "A reflexive of the Pilpel.", 4),
+  D: T("Nithpael", "stem", "passive-reflexive (rare)", "was done to oneself", "A rare passive-reflexive stem.", 4),
+  u: T("Hothpaal", "stem", "passive-reflexive (rare)", "was done to oneself", "A rare passive-reflexive stem.", 4),
+  c: T("Tiphil", "stem", "causative (rare)", "made it happen", "A rare causative stem.", 4),
+  i: T("Pilel", "stem", "intensive (rare form)", "done strongly", "A rare intensive stem.", 4),
+  j: T("Pealal", "stem", "intensive (rare form)", "done strongly", "A rare intensive stem.", 4),
+  w: T("Nithpalel", "stem", "reflexive (rare)", "did it to themselves", "A rare reflexive stem.", 4),
+  y: T("Nithpoel", "stem", "reflexive (rare)", "did it to themselves", "A rare reflexive stem.", 4),
+  z: T("Hithpoel", "stem", "reflexive (rare)", "did it to themselves", "A rare reflexive stem.", 4)
 };
-var HB_ASPECT = {
-  "p": { tech: "Perfect", plain: "completed action" },
-  "i": { tech: "Imperfect", plain: "ongoing/future action" },
-  "w": { tech: "Waw-consecutive", plain: "sequential (narrative)" },
-  "j": { tech: "Jussive", plain: "wish/command" },
-  "v": { tech: "Imperative", plain: "command" },
-  "r": { tech: "Inf. Construct", plain: "to [act]" },
-  "s": { tech: "Inf. Absolute", plain: "absolute/emphatic" },
-  "a": { tech: "Part. Active", plain: "one doing the action" },
-  "o": { tech: "Part. Passive", plain: "one receiving it" }
+var AR_STEM = {
+  q: T("Peal", "stem", "simple action", "the plain, basic meaning", "The basic Aramaic stem, like the Hebrew Qal.", 1),
+  Q: T("Peil", "stem", "simple passive", "it was done", "The passive of the basic Aramaic stem.", 3),
+  u: T("Hithpeel", "stem", "passive or reflexive", "it was done, or done to oneself", "The passive or reflexive of the basic Aramaic stem.", 4),
+  p: T("Pael", "stem", "intensive", "done strongly", "The Aramaic intensive stem, like the Hebrew Piel.", 5),
+  P: T("Ithpaal", "stem", "intensive passive or reflexive", "was done strongly", "Passive or reflexive of the Pael.", 5),
+  M: T("Hithpaal", "stem", "intensive passive or reflexive", "was done strongly", "Passive or reflexive of the Pael.", 5),
+  a: T("Aphel", "stem", "causative", "made it happen", "The Aramaic causative, like the Hebrew Hiphil.", 5),
+  h: T("Haphel", "stem", "causative", "made it happen", "The Aramaic causative, like the Hebrew Hiphil.", 5),
+  s: T("Saphel", "stem", "causative (rare)", "made it happen", "A rare Aramaic causative.", 4),
+  e: T("Shaphel", "stem", "causative (rare)", "made it happen", "A rare Aramaic causative.", 4),
+  H: T("Hophal", "stem", "causative passive", "was made to", "The passive of the causative.", 5),
+  i: T("Ithpeel", "stem", "passive or reflexive", "it was done", "Passive or reflexive of the basic stem.", 4),
+  t: T("Hishtaphel", "stem", "reflexive (rare)", "did it to themselves", "A rare reflexive stem.", 4),
+  v: T("Ishtaphel", "stem", "reflexive (rare)", "did it to themselves", "A rare reflexive stem.", 4),
+  w: T("Hithaphel", "stem", "reflexive (rare)", "did it to themselves", "A rare reflexive stem.", 4),
+  o: T("Polel", "stem", "intensive (rare)", "done strongly", "A rare intensive stem.", 4),
+  z: T("Ithpoel", "stem", "reflexive (rare)", "did it to themselves", "A rare reflexive stem.", 4),
+  r: T("Hithpolel", "stem", "reflexive (rare)", "did it to themselves", "A rare reflexive stem.", 4),
+  f: T("Hithpalpel", "stem", "reflexive (rare)", "did it to themselves", "A rare reflexive stem.", 4),
+  b: T("Hephal", "stem", "causative passive (rare)", "was made to", "A rare causative passive.", 4),
+  c: T("Tiphel", "stem", "causative (rare)", "made it happen", "A rare causative stem.", 4),
+  m: T("Poel", "stem", "intensive (rare)", "done strongly", "A rare intensive stem.", 4),
+  l: T("Palpel", "stem", "repeated action (rare)", "done again and again", "A rare repeating stem.", 4),
+  L: T("Ithpalpel", "stem", "reflexive (rare)", "did it to themselves", "A rare reflexive stem.", 4),
+  O: T("Ithpolel", "stem", "reflexive (rare)", "did it to themselves", "A rare reflexive stem.", 4),
+  G: T("Ittaphal", "stem", "causative passive (rare)", "was made to", "A rare causative passive.", 4)
 };
-var TEACHING_NOTES = [
-  {
-    match: /Verb.*Perfect.*Active.*Indicative/,
-    note: "Perfect tense: the action is complete, but its effects continue into the present."
-  },
-  {
-    match: /Verb.*Imperfect/,
-    note: "Imperfect tense: an ongoing action in the past \u2014 something that was continually happening."
-  },
-  {
-    match: /Verb.*Aorist.*Passive/,
-    note: "Aorist Passive: the subject received a completed action \u2014 often used for divine intervention."
-  },
-  {
-    match: /Verb.*Present.*Active.*Indicative/,
-    note: "Present Indicative: ongoing, continuous action \u2014 something happening right now, repeatedly."
-  },
-  {
-    match: /Verb.*Imperative/i,
-    note: "Imperative mood: a command or urgent request."
-  },
-  {
-    match: /Hiphil/,
-    note: "Hiphil stem: causative \u2014 the subject is making or causing something else to happen."
-  },
-  {
-    match: /Waw-consecutive/,
-    note: "Waw-consecutive: sequential narrative \u2014 'and then...' drives the story forward."
+var HB_FORM = {
+  p: T(
+    "Perfect",
+    "verb form",
+    "completed action (qatal)",
+    "done \u2014 seen as complete",
+    'Views an action as complete, often in the past: "God created". Prophets sometimes use it for the future, as if already certain \u2014 the "prophetic perfect".',
+    3
+  ),
+  q: T(
+    "Sequential perfect",
+    "verb form",
+    '"and then\u2026" in future or instructions (weqatal)',
+    "and then it will happen",
+    'With "and" joined in front, a perfect usually carries on a future or a set of instructions: "and you shall love the LORD your God".',
+    4
+  ),
+  i: T(
+    "Imperfect",
+    "verb form",
+    "incomplete or future action (yiqtol)",
+    "will do, or keeps doing",
+    'Action not complete: future, repeated or possible \u2014 "he will reign", "he would go up year by year".',
+    3
+  ),
+  w: T(
+    "Sequential imperfect",
+    "verb form",
+    '"and then\u2026" in a story (wayyiqtol)',
+    "and then it happened",
+    `Hebrew's main storytelling form: "And God said\u2026 and there was light." Each one moves the story to the next event.`,
+    5
+  ),
+  u: T(
+    "Conjunctive imperfect",
+    "verb form",
+    '"so that\u2026 / let it\u2026" after "and"',
+    "so that it may happen",
+    'After "and", an imperfect that expresses purpose or a wish: "so that I may build", "and let the people say".',
+    4
+  ),
+  h: T("Cohortative", "verb form", '"let me / let us"', "let me\u2026 / let us\u2026", `Speaker's resolve or urging: "let us make man in our image".`, 5),
+  j: T("Jussive", "verb form", '"let him / may it"', "let it be\u2026", 'A wish or mild command for someone else: "let there be light".', 5),
+  v: T("Imperative", "verb form", "a command", "do it! (a command)", 'A direct command: "hear, O Israel", "go".', 5),
+  r: T(
+    "Active participle",
+    "verb form",
+    "one who does it; ongoing",
+    "the one doing it (-ing)",
+    'Describes someone by what they do, or ongoing action: "the one who keeps", "a shepherd" (literally "one who shepherds").',
+    3
+  ),
+  s: T("Passive participle", "verb form", "one to whom it is done", "the one it is done to (-ed)", '"Blessed (is the man)", "written" \u2014 describes the result of an action.', 3),
+  a: T(
+    "Infinitive absolute",
+    "verb form",
+    "emphatic or adverb-like",
+    "surely! (it doubles the verb)",
+    'Often doubles a verb for emphasis: "you shall surely die" is literally "dying you shall die".',
+    6
+  ),
+  c: T("Infinitive construct", "verb form", '"to \u2026" or "when \u2026"', "to do / when it happened", 'Like English "to\u2026": "to keep", or with a preposition "when he went".', 2)
+};
+var HB_STATE = {
+  a: T("Absolute", "state", "stands on its own", "stands on its own", "The normal form of a noun, standing on its own.", 0),
+  c: T(
+    "Construct",
+    "state",
+    '"of" \u2014 linked to the next word',
+    'linked to the next word ("of")',
+    'Hebrew says "of" by changing the first word rather than adding a word: "house of David". The construct form leans on the word after it.',
+    3
+  ),
+  d: T("Determined", "state", 'definite ("the")', 'a specific one ("the")', 'In Aramaic, "the" is shown by an ending \u2014 the determined state.', 2)
+};
+var HB_NOUN = {
+  c: T(
+    "Noun",
+    "part of speech",
+    "names a person, place, thing or idea",
+    "a naming word",
+    'A noun names something: a person, a place, a thing or an idea. Hebrew nouns also show gender and number, and change shape to say "of".',
+    1,
+    "naming word"
+  ),
+  g: T("Gentilic noun", "part of speech", "names a people group", 'the name of a people (like "Israelite")', 'Names a people or where someone is from: "the Philistines", "a Hittite".', 1, "people"),
+  t: T("Title", "part of speech", "a title or special term", "a title (like Pharaoh)", 'A title or special term, like "Pharaoh" or "the adversary".', 1, "title"),
+  p: T("Proper noun", "part of speech", "a name", "a name", "A name of a person, place or people.", 1, "name")
+};
+var HB_PROPER = {
+  m: T("Man's name", "name type", "a man's name", "a man's name", "The name of a man."),
+  f: T("Woman's name", "name type", "a woman's name", "a woman's name", "The name of a woman."),
+  l: T("Place name", "name type", "a place name", "the name of a place", "The name of a place."),
+  t: T("Title", "name type", "a title", "a title", "A title used as a name."),
+  g: T("People group", "name type", "a people's name", "the name of a people", "The name of a people group.")
+};
+var HB_ADJ = {
+  a: T("Adjective", "part of speech", "describes a noun", "a describing word", 'An adjective describes a noun: "good", "great", "holy".', 1, "describing"),
+  c: T(
+    "Cardinal number",
+    "part of speech",
+    "a number word",
+    "a counting word (one, two, three)",
+    'A counting number: one, two, seven. This data also files a few fixed words here, like "after", "between" and "very".',
+    1,
+    "number"
+  ),
+  g: T("Gentilic adjective", "part of speech", "belonging to a people", 'from a people (like "Hebrew")', 'Describes someone by their people: "a Hebrew man".', 1, "people"),
+  o: T("Ordinal number", "part of speech", "first, second, third", "a ranking number (first, second)", "Puts things in order: first, second, seventh.", 1, "ordinal")
+};
+var HB_PRON = {
+  p: T(
+    "Personal pronoun",
+    "part of speech",
+    "I, you, he, she",
+    "a stand-in word (I, you, he)",
+    'A stand-alone pronoun. Hebrew verbs already show the person, so a written pronoun like \u05D0\u05B8\u05E0\u05B9\u05DB\u05B4\u05D9 ("I") often adds emphasis.',
+    2,
+    "stand-in"
+  ),
+  d: T("Demonstrative pronoun", "part of speech", "this, that", "a pointing word (this, that)", 'Points to something: "this", "that", "these".', 1, "pointing"),
+  f: T("Indefinite pronoun", "part of speech", "someone, anything", 'a "someone" word', "Someone or something not named.", 1, "someone"),
+  i: T("Interrogative pronoun", "part of speech", "who? what?", "a question word (who? what?)", 'Asks a question: \u05DE\u05B4\u05D9 "who?", \u05DE\u05B8\u05D4 "what?".', 1, "question"),
+  r: T("Relative pronoun", "part of speech", "who, which, that", "a linking word (who, which)", 'Begins a description: "the one who\u2026".', 1, "who/which")
+};
+var HB_PARTICLE = {
+  a: T("Particle", "part of speech", '"the", or calling out (O\u2026)', "a small marker word", 'A small marker; here mostly "the", or "O" when calling out to someone.', 1, "marker"),
+  d: T(
+    "Definite article",
+    "part of speech",
+    '"the"',
+    'the word "the"',
+    'Hebrew "the" (\u05D4\u05B7) is a single letter joined to the front of the word. Hebrew has no word for "a". Joined to an "-ing" word (a participle), "the" often means "the one who\u2026": "the going ones" is read "who went".',
+    2,
+    '"the"'
+  ),
+  e: T("Exhortation particle", "part of speech", "please, now", '"please" or "now"', 'Softens or urges a request: \u05E0\u05B8\u05D0, "please, now".', 2, "please"),
+  i: T("Interrogative particle", "part of speech", "turns it into a question", "a question marker", "Turns a sentence into a yes/no question.", 2, "question"),
+  j: T("Interjection", "part of speech", "behold!, oh!, alas!", "an exclamation (look!)", 'Grabs attention: \u05D4\u05B4\u05E0\u05B5\u05BC\u05D4, "behold!" \u2014 "look at this!"', 3, "exclaim"),
+  m: T("Demonstrative particle", "part of speech", "this, that", "a pointing word", "Points to something near or far.", 1, "pointing"),
+  n: T(
+    "Negative particle",
+    "part of speech",
+    "not, no",
+    'a "not" word',
+    `Hebrew has several "not" words: \u05DC\u05B9\u05D0 for plain denials and lasting prohibitions ("you shall not"), \u05D0\u05B7\u05DC for an immediate "don't".`,
+    3,
+    '"not"'
+  ),
+  o: T(
+    "Object marker",
+    "part of speech",
+    "marks the direct object (\u05D0\u05B5\u05EA)",
+    "points to the thing it's done to",
+    `\u05D0\u05B5\u05EA isn't translated; it marks the definite direct object: "God created \u05D0\u05B5\u05EA the heavens and \u05D0\u05B5\u05EA the earth".`,
+    4,
+    "object"
+  ),
+  r: T("Relative particle", "part of speech", "who, which, that (\u05D0\u05B2\u05E9\u05B6\u05C1\u05E8)", "a linking word (who, which)", '\u05D0\u05B2\u05E9\u05B6\u05C1\u05E8 links a description to a word: "the land which I will show you".', 1, "who/which"),
+  c: T(
+    "Linking particle",
+    "part of speech",
+    "for, that, if, when (\u05DB\u05B4\u05BC\u05D9)",
+    "a linking word (for, that, if)",
+    'Usually \u05DB\u05B4\u05BC\u05D9: it gives a reason ("for"), reports ("that"), sets a condition ("if") or contrasts ("but rather").',
+    2,
+    "linking"
+  )
+};
+var HB_SUFFIX = {
+  p: T(
+    "Pronoun suffix",
+    "ending",
+    "his, her, my, them\u2026",
+    "an ending meaning his, my, them\u2026",
+    'Hebrew joins pronouns to the end of words: "his word", "he saw them", "with me".',
+    2
+  ),
+  d: T("Directional ending", "ending", "toward", 'an ending meaning "toward"', 'An ending that means motion toward: "toward the land", "heavenward".', 2),
+  h: T("Extra ending", "ending", "emphasis or poetry", "an extra ending", "An extra ending that adds emphasis or rhythm without changing the meaning.", 1),
+  n: T("Extra ending", "ending", "emphasis or poetry", "an extra ending", "An extra ending (nun) that adds emphasis or rhythm without changing the meaning.", 1)
+};
+var HB_SIMPLE = {
+  R: T(
+    "Preposition",
+    "part of speech",
+    "in, to, from, with",
+    "a position word (in, to, from)",
+    "A preposition shows how things relate: in, to, from, with. Some are a single letter joined to the front of the next word.",
+    1,
+    "position"
+  ),
+  C: T(
+    "Conjunction",
+    "part of speech",
+    "and, but, so",
+    "a joining word (and, but)",
+    'Hebrew "and" (\u05D5\u05B0) is one letter joined to the front of the next word. It can mean "and", "but", "then" or "so".',
+    1,
+    "joining"
+  ),
+  c: T(
+    'Sequential "and"',
+    "part of speech",
+    '"and then" \u2014 joins events in order',
+    'the "and then" word that moves the story forward',
+    'The "and" joined to a storytelling or sequential verb. It ties each event to the one before: "and God said\u2026 and it was so".',
+    2,
+    "and then"
+  ),
+  D: T("Adverb", "part of speech", "how, when, where", "a how/when/where word", "Tells how, when or where something happens.", 1, "how/when")
+};
+var RD = T(
+  'Preposition with "the"',
+  "part of speech",
+  "in the, to the, from the",
+  'a position word with "the" joined in',
+  'A one-letter preposition with "the" melted into it: \u05D1\u05B7\u05BC = "in the", \u05DC\u05B7 = "to the".',
+  1,
+  "position"
+);
+var push = (out, t) => {
+  if (t)
+    out.push(t);
+};
+function readCNG(s, out) {
+  push(out, GR_CASE[s[0]]);
+  push(out, NUMBER[s[1]]);
+  push(out, GENDER[s[2]]);
+}
+function readGreekCode(code) {
+  const out = [];
+  const parts = code.trim().split("-");
+  const head = parts[0];
+  if (head === "V") {
+    let m = parts[1] ?? "";
+    const second = m.startsWith("2");
+    if (second)
+      m = m.slice(1);
+    out.push(GR_POS.V);
+    push(out, GR_TENSE[m[0]]);
+    if (second)
+      out.push(GR_SECOND);
+    push(out, GR_VOICE[m[1]]);
+    push(out, GR_MOOD[m[2]]);
+    const rest = parts[2] ?? "";
+    if (/^\d/.test(rest)) {
+      push(out, PERSON[rest[0]]);
+      push(out, NUMBER[rest[1]]);
+    } else if (rest)
+      readCNG(rest, out);
+    for (const tag of parts.slice(3))
+      push(out, GR_TAGS[tag]);
+    return out;
   }
-];
-function parseMorph(code) {
-  if (!code)
+  const pos = GR_POS[head];
+  if (!pos)
+    return out;
+  out.push(pos);
+  const body = parts[1] ?? "";
+  if (GR_INDECL[body]) {
+    out.push(GR_INDECL[body]);
+  } else if (head === "P" && /^\d/.test(body)) {
+    push(out, PERSON[body[0]]);
+    push(out, GR_CASE[body[1]]);
+    push(out, NUMBER[body[2]]);
+  } else if (head === "F" && /^\d/.test(body)) {
+    push(out, PERSON[body[0]]);
+    readCNG(body.slice(1), out);
+  } else if (head === "S" && /^\d/.test(body)) {
+    push(out, PERSON[body[0]]);
+    readCNG(body.slice(2), out);
+  } else if (["N", "A", "T", "P", "R", "C", "D", "K", "I", "X", "Q", "F", "S"].includes(head) && /^[NGDAV][SP][MFN]?$/.test(body)) {
+    readCNG(body, out);
+  } else if (GR_TAGS[body]) {
+    out.push(GR_TAGS[body]);
+  }
+  for (const tag of parts.slice(2))
+    push(out, GR_TAGS[tag]);
+  return out;
+}
+function readHebrewPiece(p, aramaic) {
+  const out = [];
+  const k = p[0], t = p[1] ?? "";
+  if (k === "V") {
+    out.push(GR_POS.V);
+    push(out, (aramaic ? AR_STEM : HB_STEM)[t]);
+    const form = p[2] ?? "";
+    push(out, HB_FORM[form]);
+    const rest = p.slice(3);
+    if (form === "r" || form === "s") {
+      push(out, GENDER[rest[0]?.toUpperCase()]);
+      push(out, NUMBER[rest[1]?.toUpperCase()]);
+      push(out, HB_STATE[rest[2]]);
+    } else if (/^\d/.test(rest)) {
+      push(out, PERSON[rest[0]]);
+      push(out, GENDER[rest[1]?.toUpperCase()]);
+      push(out, NUMBER[rest[2]?.toUpperCase()]);
+    }
+    return out;
+  }
+  if (k === "N") {
+    push(out, HB_NOUN[t]);
+    if (t === "p") {
+      push(out, HB_PROPER[p[2]]);
+      return out;
+    }
+    push(out, GENDER[p[2]?.toUpperCase()]);
+    push(out, NUMBER[p[3]?.toUpperCase()]);
+    push(out, HB_STATE[p[4]]);
+    return out;
+  }
+  if (k === "A") {
+    push(out, HB_ADJ[t]);
+    push(out, GENDER[p[2]?.toUpperCase()]);
+    push(out, NUMBER[p[3]?.toUpperCase()]);
+    push(out, HB_STATE[p[4]]);
+    return out;
+  }
+  if (k === "P") {
+    push(out, HB_PRON[t]);
+    const rest = p.slice(2);
+    if (/^\d/.test(rest)) {
+      push(out, PERSON[rest[0]]);
+      push(out, GENDER[rest[1]?.toUpperCase()]);
+      push(out, NUMBER[rest[2]?.toUpperCase()]);
+    } else {
+      push(out, GENDER[rest[0]?.toUpperCase()]);
+      push(out, NUMBER[rest[1]?.toUpperCase()]);
+    }
+    return out;
+  }
+  if (k === "S") {
+    push(out, HB_SUFFIX[t]);
+    const rest = p.slice(2);
+    if (/^\d/.test(rest)) {
+      push(out, PERSON[rest[0]]);
+      push(out, GENDER[rest[1]?.toUpperCase()]);
+      push(out, NUMBER[rest[2]?.toUpperCase()]);
+    }
+    return out;
+  }
+  if (k === "T") {
+    push(out, HB_PARTICLE[t]);
+    return out;
+  }
+  if (k === "R" && t === "d") {
+    out.push(RD);
+    return out;
+  }
+  push(out, HB_SIMPLE[k]);
+  return out;
+}
+function readGrammar(code, gloss) {
+  if (!code || !code.trim())
     return null;
-  const isGreek = code.includes("-") || code.match(/^[A-Z][A-Z\d]/);
-  return isGreek ? parseGreek(code) : parseHebrew(code);
-}
-function parseGreek(code) {
-  const parts = code.split("-");
-  const base = parts[Part.Func] || "";
-  const morph = parts[Part.Morph] || "";
-  const components = [];
-  if (GR_FUNCTION[base])
-    components.push(GR_FUNCTION[base]);
-  if (base === "V") {
-    if (morph[0] && GR_TENSE[morph[0]])
-      components.push(GR_TENSE[morph[0]]);
-    if (morph[1] && GR_VOICE[morph[1]])
-      components.push(GR_VOICE[morph[1]]);
-    if (morph[2] && GR_MOOD[morph[2]])
-      components.push(GR_MOOD[morph[2]]);
-    if (morph[3] && GR_PERSON[morph[3]])
-      components.push(GR_PERSON[morph[3]]);
-    if (morph[4] && GR_NUMBER[morph[4]])
-      components.push(GR_NUMBER[morph[4]]);
-  } else if (["N", "A", "P", "T"].includes(base)) {
-    if (morph[0] && GR_CASE[morph[0]])
-      components.push(GR_CASE[morph[0]]);
-    if (morph[1] && GR_NUMBER[morph[1]])
-      components.push(GR_NUMBER[morph[1]]);
-    if (morph[2] && GR_GENDER[morph[2]])
-      components.push(GR_GENDER[morph[2]]);
+  const raw = code.trim();
+  if (/^[HA][A-Za-z]/.test(raw) && !raw.includes("-") && !/^(ADV|ARAM|HEB)$/.test(raw)) {
+    const aramaic = raw[0] === "A";
+    const pieces2 = raw.slice(1).split("/").filter(Boolean);
+    const glosses = (gloss ?? "").split("/").map((g) => g.trim());
+    const lastMain = pieces2.reduce((last, piece, i) => piece[0] === "S" ? last : i, -1);
+    const segments2 = pieces2.map((piece, i) => ({
+      gloss: glosses.length === pieces2.length ? glosses[i] || void 0 : void 0,
+      role: piece[0] === "S" ? "end" : i < lastMain ? "front" : "main",
+      parts: readHebrewPiece(piece, aramaic)
+    })).filter((s) => s.parts.length);
+    if (!segments2.length)
+      return null;
+    return { code: raw, language: aramaic ? "aramaic" : "hebrew", segments: segments2 };
   }
-  const techLine = components.map((c) => c.tech).join(" \xB7 ");
-  const plainLine = components.map((c) => c.plain).join(" \xB7 ");
-  const note = TEACHING_NOTES.find((n) => n.match.test(techLine))?.note;
+  const pieces = raw.split(/\s*\+\s*/).map((p) => p.includes("=") ? p.slice(p.indexOf("=") + 1) : p);
+  const segments = pieces.map((piece, i) => ({
+    gloss: pieces.length === 1 ? gloss?.trim() || void 0 : void 0,
+    role: pieces.length > 1 ? "joined" : "main",
+    parts: readGreekCode(piece)
+  })).filter((s) => s.parts.length);
+  if (!segments.length)
+    return null;
+  return { code: raw, language: "greek", segments };
+}
+function keyPart(r) {
+  let best = null;
+  for (const s of r.segments)
+    for (const p of s.parts)
+      if ((p.weight ?? 0) >= 3 && (!best || (p.weight ?? 0) > (best.weight ?? 0)))
+        best = p;
+  return best;
+}
+function scholarLine(r) {
+  return r.segments.map((s) => s.parts.map((p) => p.term).join(" \xB7 ")).join("  +  ");
+}
+
+// src/morphParser.ts
+function parseMorph(code) {
+  const r = readGrammar(code);
+  if (!r)
+    return null;
+  const parts = r.segments.flatMap((s) => s.parts);
+  const key = keyPart(r);
   return {
-    raw: code,
-    language: "greek",
-    components,
-    techLine,
-    plainLine,
-    isSignificant: !!note,
-    note
+    raw: r.code,
+    language: r.language === "greek" ? "greek" : "hebrew",
+    components: parts.map((p) => ({ tech: p.term, plain: p.short })),
+    techLine: scholarLine(r),
+    plainLine: r.segments.map((s) => s.parts.map((p) => p.short).join(" \xB7 ")).join("  +  "),
+    isSignificant: !!key,
+    note: key?.learn
   };
 }
-function parseHebrew(code) {
-  const components = [];
-  const pos = code[0];
-  if (HB_POS[pos])
-    components.push(HB_POS[pos]);
-  if (pos === "V") {
-    if (code[1] && HB_STEM[code[1]])
-      components.push(HB_STEM[code[1]]);
-    if (code[2] && HB_ASPECT[code[2]])
-      components.push(HB_ASPECT[code[2]]);
-    if (code[3] && GR_PERSON[code[3]])
-      components.push(GR_PERSON[code[3]]);
-    if (code[4] && GR_GENDER[code[4]])
-      components.push(GR_GENDER[code[4]]);
-    if (code[5] && GR_NUMBER[code[5]])
-      components.push(GR_NUMBER[code[5]]);
-  } else {
-    if (code[1] && GR_GENDER[code[1]])
-      components.push(GR_GENDER[code[1]]);
-    if (code[2] && GR_NUMBER[code[2]])
-      components.push(GR_NUMBER[code[2]]);
-  }
-  const techLine = components.map((c) => c.tech).join(" \xB7 ");
-  const plainLine = components.map((c) => c.plain).join(" \xB7 ");
-  const note = TEACHING_NOTES.find((n) => n.match.test(techLine))?.note;
-  return {
-    raw: code,
-    language: "hebrew",
-    components,
-    techLine,
-    plainLine,
-    isSignificant: !!note,
-    note
-  };
-}
-var Part = /* @__PURE__ */ ((Part2) => {
-  Part2[Part2["Func"] = 0] = "Func";
-  Part2[Part2["Morph"] = 1] = "Morph";
-  return Part2;
-})(Part || {});
 
 // src/interlinear.ts
 var greekData = {};
@@ -1336,6 +2301,15 @@ var kjvLowerCache = null;
 var kjvTokenCache = null;
 
 // src/fetcher.ts
+function sourceLabel(v) {
+  if (v.requested)
+    return `${v.requested} unavailable \xB7 showing KJV`;
+  if (v.source === "api")
+    return `${v.version} \xB7 bible-api.com`;
+  if (v.source === "cache")
+    return `${v.version} \xB7 saved copy`;
+  return v.version === "LXX" ? "Swete LXX \xB7 offline" : `${v.version} \xB7 offline`;
+}
 var CACHE = /* @__PURE__ */ new Map();
 var TTL = 24 * 60 * 60 * 1e3;
 var kjvData = {};
@@ -1582,58 +2556,51 @@ function lookupLocal(ref, version = "KJV") {
     source: "local"
   };
 }
-async function fetchAPI(ref, version, timeoutMs) {
-  const vMap = {
-    KJV: "kjv",
-    ESV: "web",
-    NIV: "web",
-    NASB: "web",
-    NKJV: "kjv",
-    NLT: "web",
-    CSB: "web",
-    AMP: "web",
-    MSG: "web",
-    NRSV: "web"
-  };
-  const apiVer = vMap[version] ?? "kjv";
-  const query = refToString(ref);
-  const fetchOne = async (q) => {
-    const url = `https://bible-api.com/${encodeURIComponent(q)}?translation=${apiVer}`;
-    try {
-      const ctrl = new AbortController();
-      let timer;
-      try {
-        timer = setTimeout(() => ctrl.abort(), timeoutMs);
-        const res = await fetch(url, { signal: ctrl.signal });
-        clearTimeout(timer);
-        if (!res.ok)
-          return null;
-        const data = await res.json();
-        if (!data?.text)
-          return null;
-        if (Array.isArray(data.verses) && data.verses.length > 1) {
-          return data.verses.map((v) => v.text.trim()).join(" ");
-        }
-        return data.text.trim().replace(/\n/g, " ");
-      } finally {
-        if (timer)
-          clearTimeout(timer);
-      }
-    } catch {
-      return null;
-    }
-  };
+async function bibleApi(query, apiId, timeoutMs) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const parts = [];
-    const primary = await fetchOne(query);
-    if (!primary)
+    const res = await fetch(`https://bible-api.com/${encodeURIComponent(query)}?translation=${apiId}`, { signal: ctrl.signal });
+    if (!res.ok)
       return null;
-    parts.push(primary);
-    const displayVer = version !== "KJV" && version !== "WEB" && apiVer === "web" ? `${version} (WEB text)` : version === "NKJV" ? "NKJV (KJV text)" : version;
-    return { reference: refToString(ref), text: parts.join(" "), version: displayVer, source: "api" };
+    const data = await res.json();
+    if (!Array.isArray(data?.verses) || !data.verses.length)
+      return null;
+    return data.verses.map((v) => ({ verse: Number(v.verse), text: String(v.text).replace(/\s+/g, " ").trim() }));
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
+}
+async function fetchAPI(ref, version, timeoutMs) {
+  const apiId = translationInfo(version)?.api;
+  if (!apiId)
+    return null;
+  const verses = await bibleApi(refToString(ref), apiId, timeoutMs);
+  if (!verses)
+    return null;
+  return { reference: refToString(ref), text: verses.map((v) => v.text).join(" "), version, source: "api" };
+}
+var CHAPTERS = /* @__PURE__ */ new Map();
+async function getOnlineChapter(book, chapter, version) {
+  const apiId = translationInfo(version)?.api;
+  if (!apiId)
+    return null;
+  const key = `${version}|${book} ${chapter}`;
+  const hit = CHAPTERS.get(key);
+  if (hit)
+    return hit;
+  const verses = await bibleApi(`${book} ${chapter}`, apiId, 8e3);
+  if (!verses)
+    return null;
+  const map = new Map(verses.map((v) => [v.verse, v.text]));
+  CHAPTERS.set(key, map);
+  return map;
+}
+function clearScriptureCache() {
+  CACHE.clear();
+  CHAPTERS.clear();
 }
 async function getScripture(ref, settings) {
   await ensureKJVData();
@@ -1656,97 +2623,17 @@ async function getScripture(ref, settings) {
       toCache(r, ver);
     return r;
   }
-  const api = await fetchAPI(ref, ver, 3e3);
+  const api = await fetchAPI(ref, ver, 4e3);
   if (api) {
     toCache(api, ver);
     return api;
   }
+  const why = translationInfo(ver)?.note ? `${ver} couldn't load this verse (${translationInfo(ver).note} only, or offline)` : `${ver} couldn't load (offline or busy)`;
   if (!settings.offlineFallback)
-    return { reference: refStr, text: `[${ver} unavailable; offline fallback is disabled.]`, version: ver, source: "api", offline: true };
+    return { reference: refStr, text: `[${why}. Showing the KJV instead is turned off in settings.]`, version: ver, source: "api", offline: true };
   const fallback = lookupLocal(ref);
-  return { ...fallback, offline: true };
+  return { ...fallback, offline: true, requested: ver };
 }
-
-// src/settings.ts
-var DEFAULT_SETTINGS = {
-  primaryTranslation: "KJV",
-  offlineFallback: true,
-  favoriteTranslations: ["KJV", "LXX", "ESV", "NIV", "NASB", "NKJV"],
-  hoverSettings: {
-    showVersionToggle: true,
-    showEmbedOptions: true,
-    triggerDelayMs: 300
-  },
-  embedding: {
-    defaultStyle: "quote",
-    autoInsertCitation: true,
-    includeVersionBadge: true
-  },
-  display: {
-    tooltipStyle: "auto",
-    interlinearDisplay: "auto",
-    interlinearLanguage: "both",
-    cardShowTranslit: true,
-    cardShowEnglish: true,
-    cardShowStrongs: true,
-    referenceClickBehavior: "both",
-    useBookColors: true,
-    cardMode: false,
-    cardSkin: "",
-    cardTrigger: "always",
-    cardHideCursor: true
-  },
-  readingPanel: {
-    lastSide: "right"
-  },
-  crossRefs: {
-    showLessCount: 3,
-    expanded: false
-  },
-  apiKeys: {
-    bibleGateway: ""
-  },
-  excludedFolders: [],
-  vaultScan: {
-    useGlobalExclusions: true,
-    additionalExclusions: []
-  },
-  vaultHighlight: {
-    opacity: 88,
-    textColor: "auto"
-  },
-  bibleText: {
-    fontSize: 15,
-    fontFamily: "default"
-  },
-  verseOfTheDay: {
-    enabled: true,
-    algorithm: "deterministic",
-    showOnStartup: true
-  },
-  citation: {
-    format: "plain",
-    includeVersion: true
-  },
-  morphology: {
-    enabled: true,
-    uiMode: "simple",
-    showTeachingNotes: true
-  }
-};
-var VERSION_CODES = {
-  KJV: "KJV",
-  LXX: "LXX",
-  ESV: "ESV",
-  NIV: "NIV",
-  NASB: "NASB1995",
-  NKJV: "NKJV",
-  NLT: "NLT",
-  CSB: "CSB",
-  AMP: "AMP",
-  MSG: "MSG",
-  NRSV: "NRSV"
-};
 
 // src/vaultIndex.ts
 var _opacity = 88;
@@ -1866,7 +2753,7 @@ async function saveCache() {
     files[path] = { ...stat, contexts, entries };
   }
   try {
-    await cacheVault.adapter.write(cachePath, JSON.stringify({ version: 4, files }));
+    await cacheVault.adapter.write(cachePath, JSON.stringify({ version: 5, files }));
   } catch (error) {
     console.warn("ScriptureScribe: could not persist vault index", error);
   }
@@ -1970,6 +2857,8 @@ async function indexFile(vault, file, exclusions) {
     const newKeys = [];
     const noteMap = /* @__PURE__ */ new Map();
     for (const ref of refs) {
+      if (ref.chapterOnly)
+        continue;
       const ctx = extractContext(content, ref.start, ref.end);
       for (const { chapter, verse } of expandRef(ref)) {
         const key = `${ref.book} ${chapter}:${verse}`;
@@ -2009,7 +2898,7 @@ async function buildVaultIndex(vault, exclusions = [], onProgress, pluginDir = "
         raw = await vault.adapter.read(`${pluginDir}/vault-index-cache.json`);
       }
       const cached = JSON.parse(raw);
-      if (cached.version === 3 || cached.version === 4)
+      if (cached.version === 5)
         for (const [path, record] of Object.entries(cached.files)) {
           const file = vault.getAbstractFileByPath(path);
           if (!(file instanceof TFile) || exclusions.some((f) => path.startsWith(f.replace(/\/?$/, "/"))))
@@ -2056,7 +2945,7 @@ async function buildVaultIndex(vault, exclusions = [], onProgress, pluginDir = "
   const cbs = _readyCbs.splice(0);
   for (const cb of cbs)
     cb();
-  console.log(
+  console.debug(
     `ScriptureScribe: vault index ready \u2014 ${_index.size} unique verses cited across ${total} notes`
   );
   return _index;
@@ -2076,19 +2965,324 @@ function removeVaultIndexFile(filePath) {
   removeFileFromIndex(filePath);
   scheduleCacheSave();
 }
+
+// src/verseOfTheDay.ts
+var VOTD_POOL = [
+  // January — New Beginnings
+  { book: "Genesis", chapter: 1, verse: 1, tag: "Creation" },
+  { book: "John", chapter: 1, verse: 1, tag: "The Word" },
+  { book: "Isaiah", chapter: 43, verse: 19, tag: "Renewal" },
+  { book: "Lamentations", chapter: 3, verse: 23, tag: "Mercy" },
+  { book: "Romans", chapter: 12, verse: 2, tag: "Transform" },
+  { book: "Philippians", chapter: 4, verse: 13, tag: "Strength" },
+  { book: "Jeremiah", chapter: 29, verse: 11, tag: "Hope" },
+  { book: "Proverbs", chapter: 3, verse: 5, tag: "Trust" },
+  { book: "Psalm", chapter: 23, verse: 1, tag: "Shepherd" },
+  { book: "Matthew", chapter: 11, verse: 28, tag: "Rest" },
+  // Faith & Trust
+  { book: "Hebrews", chapter: 11, verse: 1, tag: "Faith" },
+  { book: "Romans", chapter: 1, verse: 17, tag: "Righteousness" },
+  { book: "Galatians", chapter: 2, verse: 20, tag: "Life in Christ" },
+  { book: "Isaiah", chapter: 40, verse: 31, tag: "Renewal" },
+  { book: "Proverbs", chapter: 3, verse: 6, tag: "Guidance" },
+  { book: "2 Corinthians", chapter: 5, verse: 7, tag: "Faith" },
+  { book: "James", chapter: 1, verse: 3, tag: "Perseverance" },
+  { book: "Romans", chapter: 8, verse: 28, tag: "Providence" },
+  { book: "Matthew", chapter: 17, verse: 20, tag: "Faith" },
+  { book: "Mark", chapter: 9, verse: 23, tag: "Belief" },
+  // Love & Grace
+  { book: "John", chapter: 3, verse: 16, tag: "Grace" },
+  { book: "Romans", chapter: 5, verse: 8, tag: "Love" },
+  { book: "1 John", chapter: 4, verse: 8, tag: "God is Love" },
+  { book: "1 Corinthians", chapter: 13, verse: 4, tag: "Love" },
+  { book: "Ephesians", chapter: 2, verse: 8, tag: "Grace" },
+  { book: "John", chapter: 15, verse: 13, tag: "Sacrifice" },
+  { book: "1 John", chapter: 4, verse: 19, tag: "Love" },
+  { book: "Romans", chapter: 8, verse: 38, tag: "Love" },
+  { book: "Zephaniah", chapter: 3, verse: 17, tag: "Delight" },
+  { book: "Psalm", chapter: 136, verse: 1, tag: "Steadfast Love" },
+  // Salvation & Redemption
+  { book: "Romans", chapter: 3, verse: 23, tag: "Sin" },
+  { book: "Romans", chapter: 6, verse: 23, tag: "Gift" },
+  { book: "Acts", chapter: 4, verse: 12, tag: "Salvation" },
+  { book: "John", chapter: 14, verse: 6, tag: "The Way" },
+  { book: "Isaiah", chapter: 53, verse: 5, tag: "Atonement" },
+  { book: "Titus", chapter: 3, verse: 5, tag: "Mercy" },
+  { book: "1 Timothy", chapter: 1, verse: 15, tag: "Sinners" },
+  { book: "Luke", chapter: 19, verse: 10, tag: "Lost & Found" },
+  { book: "2 Corinthians", chapter: 5, verse: 21, tag: "Imputation" },
+  { book: "Colossians", chapter: 1, verse: 14, tag: "Redemption" },
+  // Prayer & Worship
+  { book: "Philippians", chapter: 4, verse: 6, tag: "Prayer" },
+  { book: "1 Thessalonians", chapter: 5, verse: 17, tag: "Prayer" },
+  { book: "Psalm", chapter: 100, verse: 4, tag: "Worship" },
+  { book: "Matthew", chapter: 6, verse: 9, tag: "Lord's Prayer" },
+  { book: "James", chapter: 5, verse: 16, tag: "Prayer" },
+  { book: "Psalm", chapter: 46, verse: 10, tag: "Stillness" },
+  { book: "Psalm", chapter: 19, verse: 14, tag: "Meditation" },
+  { book: "Daniel", chapter: 6, verse: 10, tag: "Prayer" },
+  { book: "Romans", chapter: 8, verse: 26, tag: "Spirit" },
+  { book: "1 John", chapter: 5, verse: 14, tag: "Prayer" },
+  // Wisdom & Knowledge
+  { book: "Proverbs", chapter: 1, verse: 7, tag: "Wisdom" },
+  { book: "Proverbs", chapter: 9, verse: 10, tag: "Wisdom" },
+  { book: "James", chapter: 1, verse: 5, tag: "Wisdom" },
+  { book: "Colossians", chapter: 2, verse: 3, tag: "Hidden Wisdom" },
+  { book: "Isaiah", chapter: 55, verse: 9, tag: "God's Thoughts" },
+  { book: "Proverbs", chapter: 4, verse: 7, tag: "Wisdom" },
+  { book: "Ecclesiastes", chapter: 12, verse: 13, tag: "Fear of God" },
+  { book: "Romans", chapter: 11, verse: 33, tag: "Unsearchable" },
+  { book: "1 Corinthians", chapter: 1, verse: 25, tag: "Foolishness" },
+  { book: "Psalm", chapter: 119, verse: 105, tag: "Word as Light" },
+  // Courage & Strength
+  { book: "Joshua", chapter: 1, verse: 9, tag: "Courage" },
+  { book: "Isaiah", chapter: 41, verse: 10, tag: "Strength" },
+  { book: "2 Timothy", chapter: 1, verse: 7, tag: "Power" },
+  { book: "Deuteronomy", chapter: 31, verse: 6, tag: "Courage" },
+  { book: "Psalm", chapter: 27, verse: 1, tag: "Courage" },
+  { book: "Romans", chapter: 8, verse: 31, tag: "God For Us" },
+  { book: "Ephesians", chapter: 6, verse: 11, tag: "Armor of God" },
+  { book: "1 Corinthians", chapter: 16, verse: 13, tag: "Stand Firm" },
+  { book: "Habakkuk", chapter: 3, verse: 19, tag: "Deer's Feet" },
+  { book: "Nehemiah", chapter: 8, verse: 10, tag: "Joy" },
+  // Peace & Rest
+  { book: "John", chapter: 14, verse: 27, tag: "Peace" },
+  { book: "Philippians", chapter: 4, verse: 7, tag: "Peace" },
+  { book: "Isaiah", chapter: 26, verse: 3, tag: "Perfect Peace" },
+  { book: "Psalm", chapter: 4, verse: 8, tag: "Rest" },
+  { book: "Matthew", chapter: 11, verse: 29, tag: "Rest" },
+  { book: "Numbers", chapter: 6, verse: 26, tag: "Peace" },
+  { book: "Colossians", chapter: 3, verse: 15, tag: "Peace" },
+  { book: "Romans", chapter: 15, verse: 13, tag: "Hope & Peace" },
+  { book: "2 Thessalonians", chapter: 3, verse: 16, tag: "Peace" },
+  { book: "Psalm", chapter: 29, verse: 11, tag: "Strength" },
+  // Obedience & Holiness
+  { book: "John", chapter: 14, verse: 15, tag: "Obedience" },
+  { book: "1 Peter", chapter: 1, verse: 16, tag: "Holiness" },
+  { book: "Micah", chapter: 6, verse: 8, tag: "Justice" },
+  { book: "Deuteronomy", chapter: 6, verse: 5, tag: "Love God" },
+  { book: "Matthew", chapter: 22, verse: 37, tag: "Greatest Cmd" },
+  { book: "Romans", chapter: 12, verse: 1, tag: "Living Sacrifice" },
+  { book: "1 John", chapter: 2, verse: 6, tag: "Walk as Jesus" },
+  { book: "Psalm", chapter: 119, verse: 9, tag: "Purity" },
+  { book: "Galatians", chapter: 5, verse: 22, tag: "Fruit of Spirit" },
+  { book: "2 Chronicles", chapter: 7, verse: 14, tag: "Humility" },
+  // Scripture & Word
+  { book: "2 Timothy", chapter: 3, verse: 16, tag: "Scripture" },
+  { book: "Hebrews", chapter: 4, verse: 12, tag: "Living Word" },
+  { book: "Psalm", chapter: 119, verse: 11, tag: "Word in Heart" },
+  { book: "Isaiah", chapter: 55, verse: 11, tag: "Word Accomplishes" },
+  { book: "Matthew", chapter: 24, verse: 35, tag: "Eternal Word" },
+  { book: "Deuteronomy", chapter: 8, verse: 3, tag: "Bread of Life" },
+  { book: "John", chapter: 17, verse: 17, tag: "Truth" },
+  { book: "Romans", chapter: 10, verse: 17, tag: "Faith from Hearing" },
+  { book: "Colossians", chapter: 3, verse: 16, tag: "Word Richly" },
+  { book: "1 Peter", chapter: 2, verse: 2, tag: "Milk of Word" },
+  // Community & Church
+  { book: "Acts", chapter: 2, verse: 42, tag: "Early Church" },
+  { book: "Hebrews", chapter: 10, verse: 25, tag: "Fellowship" },
+  { book: "Matthew", chapter: 18, verse: 20, tag: "Gathered" },
+  { book: "Galatians", chapter: 6, verse: 2, tag: "Bear Burdens" },
+  { book: "Romans", chapter: 12, verse: 5, tag: "One Body" },
+  { book: "1 Corinthians", chapter: 12, verse: 12, tag: "Body of Christ" },
+  { book: "Colossians", chapter: 3, verse: 13, tag: "Forgiveness" },
+  { book: "Ephesians", chapter: 4, verse: 3, tag: "Unity" },
+  { book: "John", chapter: 13, verse: 35, tag: "Love One Another" },
+  { book: "Acts", chapter: 1, verse: 8, tag: "Witnesses" },
+  // Mission & Work
+  { book: "Matthew", chapter: 28, verse: 19, tag: "Commission" },
+  { book: "Romans", chapter: 10, verse: 15, tag: "Beautiful Feet" },
+  { book: "Isaiah", chapter: 6, verse: 8, tag: "Send Me" },
+  { book: "2 Corinthians", chapter: 5, verse: 20, tag: "Ambassadors" },
+  { book: "Colossians", chapter: 3, verse: 17, tag: "All for God" },
+  { book: "1 Corinthians", chapter: 10, verse: 31, tag: "Glory of God" },
+  { book: "Proverbs", chapter: 16, verse: 3, tag: "Commit Work" },
+  { book: "Ephesians", chapter: 2, verse: 10, tag: "Good Works" },
+  { book: "John", chapter: 15, verse: 5, tag: "Fruit" },
+  { book: "Mark", chapter: 16, verse: 15, tag: "Gospel" },
+  // Humility & Service
+  { book: "Philippians", chapter: 2, verse: 3, tag: "Humility" },
+  { book: "Matthew", chapter: 20, verse: 28, tag: "Servant" },
+  { book: "James", chapter: 4, verse: 10, tag: "Humility" },
+  { book: "Proverbs", chapter: 11, verse: 2, tag: "Humility" },
+  { book: "1 Peter", chapter: 5, verse: 5, tag: "Humility" },
+  { book: "Mark", chapter: 10, verse: 45, tag: "Servant" },
+  { book: "Luke", chapter: 6, verse: 38, tag: "Give" },
+  { book: "Proverbs", chapter: 19, verse: 17, tag: "Generosity" },
+  { book: "Acts", chapter: 20, verse: 35, tag: "Giving" },
+  { book: "2 Corinthians", chapter: 9, verse: 7, tag: "Cheerful Giver" },
+  // Suffering & Comfort
+  { book: "Romans", chapter: 8, verse: 18, tag: "Glory Ahead" },
+  { book: "2 Corinthians", chapter: 1, verse: 3, tag: "Comfort" },
+  { book: "James", chapter: 1, verse: 2, tag: "Trials" },
+  { book: "1 Peter", chapter: 4, verse: 13, tag: "Sharing Suffering" },
+  { book: "Psalm", chapter: 34, verse: 18, tag: "Broken-hearted" },
+  { book: "John", chapter: 16, verse: 33, tag: "Overcomer" },
+  { book: "Revelation", chapter: 21, verse: 4, tag: "No More Tears" },
+  { book: "Psalm", chapter: 30, verse: 5, tag: "Joy Comes" },
+  { book: "Romans", chapter: 8, verse: 17, tag: "Co-heirs" },
+  { book: "Job", chapter: 23, verse: 10, tag: "Refined" },
+  // Forgiveness
+  { book: "1 John", chapter: 1, verse: 9, tag: "Confession" },
+  { book: "Isaiah", chapter: 1, verse: 18, tag: "Forgiveness" },
+  { book: "Psalm", chapter: 103, verse: 12, tag: "Removed" },
+  { book: "Micah", chapter: 7, verse: 19, tag: "Cast Into Sea" },
+  { book: "Matthew", chapter: 6, verse: 14, tag: "Forgive Others" },
+  { book: "Ephesians", chapter: 4, verse: 32, tag: "Forgiveness" },
+  { book: "Hebrews", chapter: 8, verse: 12, tag: "Forgotten" },
+  { book: "Luke", chapter: 23, verse: 34, tag: "Father Forgive" },
+  { book: "2 Corinthians", chapter: 5, verse: 17, tag: "New Creation" },
+  { book: "Romans", chapter: 8, verse: 1, tag: "No Condemnation" },
+  // Identity in Christ
+  { book: "John", chapter: 1, verse: 12, tag: "Children of God" },
+  { book: "1 Peter", chapter: 2, verse: 9, tag: "Chosen" },
+  { book: "Ephesians", chapter: 1, verse: 4, tag: "Chosen" },
+  { book: "Psalm", chapter: 139, verse: 14, tag: "Fearfully Made" },
+  { book: "Galatians", chapter: 3, verse: 28, tag: "One in Christ" },
+  { book: "Colossians", chapter: 3, verse: 3, tag: "Hidden with Christ" },
+  { book: "Romans", chapter: 8, verse: 15, tag: "Adoption" },
+  { book: "1 John", chapter: 3, verse: 1, tag: "Lavished Love" },
+  { book: "Ephesians", chapter: 2, verse: 19, tag: "Fellow Citizens" },
+  { book: "Psalm", chapter: 8, verse: 4, tag: "Crowned" },
+  // The Holy Spirit
+  { book: "John", chapter: 14, verse: 16, tag: "Helper" },
+  { book: "Acts", chapter: 2, verse: 4, tag: "Pentecost" },
+  { book: "Romans", chapter: 8, verse: 9, tag: "Spirit Dwells" },
+  { book: "1 Corinthians", chapter: 6, verse: 19, tag: "Temple" },
+  { book: "John", chapter: 16, verse: 13, tag: "Spirit of Truth" },
+  { book: "Ezekiel", chapter: 36, verse: 27, tag: "New Spirit" },
+  { book: "Galatians", chapter: 5, verse: 25, tag: "Keep in Step" },
+  { book: "Romans", chapter: 8, verse: 14, tag: "Led by Spirit" },
+  { book: "Ephesians", chapter: 5, verse: 18, tag: "Be Filled" },
+  { book: "Zechariah", chapter: 4, verse: 6, tag: "Not by Power" },
+  // Hope & Eternity
+  { book: "Romans", chapter: 8, verse: 24, tag: "Hope" },
+  { book: "1 Corinthians", chapter: 15, verse: 55, tag: "Resurrection" },
+  { book: "John", chapter: 11, verse: 25, tag: "Resurrection" },
+  { book: "Revelation", chapter: 22, verse: 20, tag: "Come Lord Jesus" },
+  { book: "John", chapter: 14, verse: 3, tag: "Prepared Place" },
+  { book: "Philippians", chapter: 3, verse: 20, tag: "Citizenship" },
+  { book: "Titus", chapter: 2, verse: 13, tag: "Blessed Hope" },
+  { book: "1 Thessalonians", chapter: 4, verse: 16, tag: "Resurrection" },
+  { book: "Hebrews", chapter: 11, verse: 16, tag: "Heavenly City" },
+  { book: "Revelation", chapter: 3, verse: 20, tag: "Invitation" },
+  // Patience & Perseverance
+  { book: "James", chapter: 1, verse: 12, tag: "Crown of Life" },
+  { book: "Galatians", chapter: 6, verse: 9, tag: "Don't Give Up" },
+  { book: "Hebrews", chapter: 12, verse: 1, tag: "Run the Race" },
+  { book: "Romans", chapter: 5, verse: 3, tag: "Suffering\u2192Hope" },
+  { book: "Psalm", chapter: 40, verse: 1, tag: "Wait" },
+  { book: "Isaiah", chapter: 40, verse: 29, tag: "Strength to Weary" },
+  { book: "2 Corinthians", chapter: 4, verse: 17, tag: "Light Momentary" },
+  { book: "James", chapter: 5, verse: 8, tag: "Be Patient" },
+  { book: "Revelation", chapter: 14, verse: 12, tag: "Endurance" },
+  { book: "Psalm", chapter: 37, verse: 7, tag: "Rest in Lord" },
+  // Old Testament — Torah
+  { book: "Genesis", chapter: 12, verse: 2, tag: "Abraham's Call" },
+  { book: "Exodus", chapter: 14, verse: 14, tag: "God Fights" },
+  { book: "Leviticus", chapter: 19, verse: 18, tag: "Love Neighbor" },
+  { book: "Numbers", chapter: 23, verse: 19, tag: "God Never Lies" },
+  { book: "Deuteronomy", chapter: 7, verse: 9, tag: "Faithful God" },
+  { book: "Genesis", chapter: 50, verse: 20, tag: "Intended for Good" },
+  { book: "Exodus", chapter: 20, verse: 3, tag: "No Other Gods" },
+  { book: "Leviticus", chapter: 11, verse: 44, tag: "Be Holy" },
+  { book: "Numbers", chapter: 14, verse: 18, tag: "Slow to Anger" },
+  { book: "Deuteronomy", chapter: 30, verse: 14, tag: "Word is Near" },
+  // Old Testament — Wisdom
+  { book: "Psalm", chapter: 1, verse: 1, tag: "Blessed Man" },
+  { book: "Psalm", chapter: 22, verse: 1, tag: "My God My God" },
+  { book: "Psalm", chapter: 51, verse: 10, tag: "Clean Heart" },
+  { book: "Psalm", chapter: 91, verse: 1, tag: "Shelter" },
+  { book: "Psalm", chapter: 121, verse: 1, tag: "Where Help Comes" },
+  { book: "Proverbs", chapter: 31, verse: 30, tag: "Fearing Woman" },
+  { book: "Proverbs", chapter: 22, verse: 6, tag: "Train a Child" },
+  { book: "Ecclesiastes", chapter: 3, verse: 1, tag: "A Season" },
+  { book: "Song of Solomon", chapter: 8, verse: 7, tag: "Love" },
+  { book: "Job", chapter: 19, verse: 25, tag: "My Redeemer Lives" },
+  // Old Testament — Prophets
+  { book: "Isaiah", chapter: 9, verse: 6, tag: "Prince of Peace" },
+  { book: "Isaiah", chapter: 53, verse: 3, tag: "Man of Sorrows" },
+  { book: "Jeremiah", chapter: 31, verse: 33, tag: "New Covenant" },
+  { book: "Ezekiel", chapter: 37, verse: 3, tag: "Dry Bones" },
+  { book: "Daniel", chapter: 3, verse: 17, tag: "God Can Save" },
+  { book: "Hosea", chapter: 6, verse: 6, tag: "Mercy Not Sacrifice" },
+  { book: "Joel", chapter: 2, verse: 28, tag: "Spirit Poured" },
+  { book: "Amos", chapter: 5, verse: 24, tag: "Justice" },
+  { book: "Micah", chapter: 5, verse: 2, tag: "Bethlehem" },
+  { book: "Malachi", chapter: 3, verse: 6, tag: "I Don't Change" },
+  // Gospels
+  { book: "Matthew", chapter: 5, verse: 3, tag: "Beatitudes" },
+  { book: "Matthew", chapter: 6, verse: 33, tag: "Seek First" },
+  { book: "Luke", chapter: 1, verse: 37, tag: "Nothing Impossible" },
+  { book: "Luke", chapter: 15, verse: 20, tag: "Prodigal Son" },
+  { book: "Mark", chapter: 1, verse: 15, tag: "Kingdom" },
+  { book: "John", chapter: 8, verse: 32, tag: "Truth Frees" },
+  { book: "John", chapter: 10, verse: 10, tag: "Abundant Life" },
+  { book: "John", chapter: 11, verse: 35, tag: "Jesus Wept" },
+  { book: "John", chapter: 20, verse: 31, tag: "Believe" },
+  { book: "Luke", chapter: 2, verse: 11, tag: "Savior Born" },
+  // Acts & Epistles
+  { book: "Acts", chapter: 4, verse: 31, tag: "Filled" },
+  { book: "Romans", chapter: 8, verse: 37, tag: "Conquerors" },
+  { book: "1 Corinthians", chapter: 1, verse: 18, tag: "Cross" },
+  { book: "2 Corinthians", chapter: 12, verse: 9, tag: "Weakness" },
+  { book: "Ephesians", chapter: 3, verse: 20, tag: "Beyond Asking" },
+  { book: "Philippians", chapter: 1, verse: 6, tag: "Good Work" },
+  { book: "1 Peter", chapter: 3, verse: 15, tag: "Give Answer" },
+  { book: "2 Peter", chapter: 3, verse: 9, tag: "Patient" },
+  { book: "Jude", chapter: 1, verse: 20, tag: "Build Yourself" },
+  { book: "Revelation", chapter: 1, verse: 8, tag: "Alpha Omega" },
+  // Final — Doxologies & Benedictions
+  { book: "Jude", chapter: 1, verse: 24, tag: "Doxology" },
+  { book: "Romans", chapter: 11, verse: 36, tag: "Doxology" },
+  { book: "Ephesians", chapter: 3, verse: 21, tag: "Glory" },
+  { book: "1 Timothy", chapter: 1, verse: 17, tag: "King Eternal" },
+  { book: "Psalm", chapter: 150, verse: 6, tag: "Praise" },
+  { book: "Revelation", chapter: 22, verse: 13, tag: "Alpha Omega" },
+  { book: "Psalm", chapter: 115, verse: 1, tag: "Not to Us" },
+  { book: "Numbers", chapter: 6, verse: 24, tag: "Benediction" },
+  { book: "Romans", chapter: 16, verse: 27, tag: "Doxology" },
+  { book: "2 Corinthians", chapter: 13, verse: 14, tag: "Benediction" }
+];
+function dayOfYear(d) {
+  const start = new Date(d.getFullYear(), 0, 0);
+  const diff = d.getTime() - start.getTime();
+  return Math.floor(diff / 864e5);
+}
+function getVerseOfTheDay(algorithm = "deterministic", today = new Date()) {
+  let n = dayOfYear(today) + today.getFullYear() * 366;
+  if (algorithm === "random") {
+    let salt = 0;
+    try {
+      const key = "scripture-scribe-votd-salt";
+      salt = Number(localStorage.getItem(key)) || Math.floor(Math.random() * 1e9) + 1;
+      localStorage.setItem(key, String(salt));
+    } catch {
+      salt = 7919;
+    }
+    n = Math.imul(n ^ salt, 2654435761) >>> 0;
+  }
+  return VOTD_POOL[n % VOTD_POOL.length];
+}
+var VOTD_ENTRIES = VOTD_POOL;
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   BIBLE_BOOKS_NAMES,
   DEFAULT_SETTINGS,
+  EXTERNAL_TRANSLATIONS,
   NT_BOOKS,
   OT_BOOKS,
   TFile,
+  TRANSLATIONS,
   VERSION_CODES,
+  VOTD_ENTRIES,
   buildVaultIndex,
   buildVerseHighlightStyle,
   clearActiveInterlinear,
   clearDataLoader,
+  clearScriptureCache,
   configureDataLoader,
+  continuesAcrossBlank,
   ensureData,
   ensureKJVData,
   ensureVersificationData,
@@ -2105,9 +3299,11 @@ function removeVaultIndexFile(filePath) {
   getLXXData,
   getNotePathsForVerse,
   getNotesForVerse,
+  getOnlineChapter,
   getScripture,
   getVaultHighlightTextColor,
   getVaultIndex,
+  getVerseOfTheDay,
   initLazyLoader,
   isVaultIndexReady,
   isVaultIndexScanning,
@@ -2116,7 +3312,9 @@ function removeVaultIndexFile(filePath) {
   maskMarkdown,
   notePathToColor,
   onVaultIndexReady,
+  parseBlockRun,
   parseScriptureRefs,
+  previewRef,
   refToString,
   refToUrlParam,
   removeVaultIndexFile,
@@ -2132,7 +3330,9 @@ function removeVaultIndexFile(filePath) {
   setSweteData,
   setVaultHighlightSettings,
   setVersificationData,
+  sourceLabel,
   stopVaultIndex,
+  translationInfo,
   updateVaultIndexForFile,
   verseCount
 });

@@ -1,3 +1,4 @@
+import { fixStyle, setFixedStyles, setStyle, setStyleText } from "./styleClasses";
 /**
  * defHelpers.ts — Lexicon Definition Parser
  *
@@ -12,7 +13,8 @@
  * abbreviation highlighting.
  */
 
-import { requestUrl } from "obsidian";
+import { setHtml } from "./dom";
+import { requestUrl, setTooltip } from "obsidian";
 
 // ── Colors (on the lavender card background #EEEDFE) ────────────────────────────────────────────────────
 let P   = "#534AB7";   // purple accent
@@ -59,24 +61,24 @@ export function makeGlobeLink(strongsNum: string): HTMLElement {
     : `https://www.blueletterbible.org/lexicon/${id}/kjv/wlc/0-1/`;
 
   const btn = document.createElement("button");
-  btn.title = `Open in Blue Letter Bible · ${strongsNum.toUpperCase()}`;
-  btn.style.cssText = `
+  setTooltip(btn, `Open in Blue Letter Bible · ${strongsNum.toUpperCase()}`);
+  setStyleText(btn, `
     display:inline-flex; align-items:center; justify-content:center;
     width:20px; height:20px; border-radius:3px; flex-shrink:0;
     color:${PX}; opacity:0.65; cursor:pointer; margin-left:2px;
     background:none; border:none; padding:0;
     box-shadow:none; outline:none;
     transition:opacity 0.12s, color 0.12s;
-  `;
-  btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+  `);
+  setHtml(btn, `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
     stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
     width="13" height="13">
     <circle cx="12" cy="12" r="10"/>
     <line x1="2" y1="12" x2="22" y2="12"/>
     <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
-  </svg>`;
-  btn.addEventListener("mouseenter", () => { btn.style.opacity = "1"; btn.style.color = P; });
-  btn.addEventListener("mouseleave", () => { btn.style.opacity = "0.65"; btn.style.color = PX; });
+  </svg>`);
+  btn.addEventListener("mouseenter", () => { fixStyle(btn, "ss-s-opacity__1"); setStyle(btn, "color", P); });
+  btn.addEventListener("mouseleave", () => { fixStyle(btn, "ss-s-opacity__0-65"); setStyle(btn, "color", PX); });
   btn.addEventListener("click", (e) => {
     e.stopPropagation();
     window.open(url, "_blank", "noopener,noreferrer");
@@ -105,26 +107,21 @@ export function makeSpeakerLink(strongsNum: string, originalWord?: string, trans
   const btn = document.createElement("button");
   btn.title = `Hear ${isGreek ? "G" : "H"}${numOnly} spoken (Google Translate voice, needs internet). ` +
     `If it can't play, Blue Letter Bible's page with a recorded pronunciation opens instead.`;
-  btn.style.cssText = `display:inline-flex;align-items:center;justify-content:center;
+  setStyleText(btn, `display:inline-flex;align-items:center;justify-content:center;
     width:20px;height:20px;border-radius:3px;flex-shrink:0;
     color:${PX};opacity:0.65;cursor:pointer;margin-left:4px;
     background:none;border:none;padding:0;box-shadow:none;outline:none;
-    transition:opacity 0.12s,color 0.12s;`;
+    transition:opacity 0.12s,color 0.12s;`);
 
   const speakerSVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>`;
   const spinnerSVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" width="13" height="13" style="animation:ss-spin 0.7s linear infinite;"><circle cx="12" cy="12" r="9" stroke-dasharray="28 56"/></svg>`;
 
-  if (!document.getElementById("ss-spin-kf")) {
-    const s = document.createElement("style"); s.id = "ss-spin-kf";
-    s.textContent = `@keyframes ss-spin{to{transform:rotate(360deg)}}`;
-    document.head.appendChild(s);
-  }
 
-  btn.innerHTML = speakerSVG;
-  btn.addEventListener("mouseenter", () => { btn.style.opacity = "1"; btn.style.color = P; });
-  btn.addEventListener("mouseleave", () => { btn.style.opacity = "0.65"; btn.style.color = PX; });
+  setHtml(btn, speakerSVG);
+  btn.addEventListener("mouseenter", () => { fixStyle(btn, "ss-s-opacity__1"); setStyle(btn, "color", P); });
+  btn.addEventListener("mouseleave", () => { fixStyle(btn, "ss-s-opacity__0-65"); setStyle(btn, "color", PX); });
 
-  btn.addEventListener("click", async (e) => {
+  btn.addEventListener("click", (e) => { void (async () => {
     e.stopPropagation();
 
     // Stop any currently playing audio
@@ -133,14 +130,14 @@ export function makeSpeakerLink(strongsNum: string, originalWord?: string, trans
 
     // Pick what to speak: prefer original Greek/Hebrew chars; fall back to
     // transliteration if original is ASCII-only (English gloss in wrong field)
-    const hasNonAscii = /[^\x00-\x7F]/.test(originalWord ?? "");
+    const hasNonAscii = /[\u0080-\uFFFF]/.test(originalWord ?? "");
     const word = hasNonAscii
       ? (originalWord?.trim() ?? "")
       : (transliteration?.trim() || originalWord?.trim() || numOnly);
     const ttsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(word)}&tl=${lang}&client=tw-ob&ttsspeed=0.8`;
 
-    btn.innerHTML = spinnerSVG;
-    btn.style.opacity = "1";
+    setHtml(btn, spinnerSVG);
+    fixStyle(btn, "ss-s-opacity__1");
 
     try {
       // Plain request: no borrowed browser identity. The endpoint answers Obsidian as it is.
@@ -154,20 +151,20 @@ export function makeSpeakerLink(strongsNum: string, originalWord?: string, trans
 
       const audio = new Audio(blobUrl);
       _activeTTSAudio = audio;
-      btn.innerHTML = speakerSVG;
+      setHtml(btn, speakerSVG);
       await audio.play();
 
       audio.onended = () => {
-        btn.style.opacity = "0.65"; btn.style.color = PX;
+        fixStyle(btn, "ss-s-opacity__0-65"); setStyle(btn, "color", PX);
         _activeTTSAudio = null;
         URL.revokeObjectURL(blobUrl); _activeTTSBlob = null;
       };
     } catch {
-      btn.innerHTML = speakerSVG;
-      btn.style.opacity = "0.65";
+      setHtml(btn, speakerSVG);
+      fixStyle(btn, "ss-s-opacity__0-65");
       window.open(pageUrl, "_blank", "noopener,noreferrer");
     }
-  });
+  })(); });
 
   return btn;
 }
@@ -183,15 +180,15 @@ function showRefPreview(anchor: HTMLElement, text: string): void {
   _previewEl?.remove();
   const el = document.createElement("div");
   el.textContent = text;
-  el.style.cssText = `
+  setStyleText(el, `
     position:fixed; z-index:10002; pointer-events:none;
     max-width:260px; padding:7px 10px;
     background:var(--background-primary);
     border:1px solid ${PM};
     border-radius:6px; box-shadow:0 4px 18px rgba(0,0,0,0.22);
-    font-size:11px; line-height:1.65; color:var(--text-normal);
+    font-size:calc(11px * var(--ss-ui-scale, 1)); line-height:1.65; color:var(--text-normal);
     font-style:italic;
-  `;
+  `);
   document.body.appendChild(el);
   _previewEl = el;
   const r  = anchor.getBoundingClientRect();
@@ -199,8 +196,8 @@ function showRefPreview(anchor: HTMLElement, text: string): void {
   let top  = r.bottom + 6;
   if (left + 268 > window.innerWidth - 8)  left = window.innerWidth - 276;
   if (top  + 76  > window.innerHeight - 8) top  = r.top - 82;
-  el.style.left = `${Math.max(8, left)}px`;
-  el.style.top  = `${Math.max(8, top)}px`;
+  setStyle(el, "left", `${Math.max(8, left)}px`);
+  setStyle(el, "top", `${Math.max(8, top)}px`);
 }
 
 function hideRefPreview(): void { _previewEl?.remove(); _previewEl = null; }
@@ -258,36 +255,59 @@ export function buildSimpleDefinition(raw: string): string {
 
 /** DOM version — used in definition drawer. */
 export function buildSimpleDom(container: HTMLElement, raw: string): void {
-  container.innerHTML = "";
+  container.empty();
   const points = extractSimplePoints(raw);
 
   if (!points.length) {
     const fallback = document.createElement("span");
     fallback.textContent = raw.slice(0, 120).replace(/<[^>]+>/g, "").trim();
-    fallback.style.cssText = `font-size:11.5px; color:${ON_CARD_BODY}; line-height:1.65;`;
+    setStyleText(fallback, `font-size:calc(11.5px * var(--ss-ui-scale, 1)); color:${ON_CARD_BODY}; line-height:1.65;`);
     container.appendChild(fallback);
     return;
   }
 
   for (const pt of points) {
     const row = document.createElement("div");
-    row.style.cssText = "display:flex; align-items:baseline; gap:7px; padding:2px 0; line-height:1.65;";
+    setFixedStyles(row, "ss-s-display__flex", "ss-s-align-items__baseline", "ss-s-gap__7px", "ss-s-padding__2px-0", "ss-s-line-height__1-65");
 
     const bullet = document.createElement("span");
     bullet.textContent = "•";
-    bullet.style.cssText = `color:${ON_CARD_ACCENT}; font-size:11px; flex-shrink:0; opacity:0.7;`;
+    setStyleText(bullet, `color:${ON_CARD_ACCENT}; font-size:calc(11px * var(--ss-ui-scale, 1)); flex-shrink:0; opacity:0.7;`);
     row.appendChild(bullet);
 
     const text = document.createElement("span");
     text.textContent = pt;
-    text.style.cssText = `font-size:11.5px; color:${ON_CARD_BODY}; flex:1;`;
+    setStyleText(text, `font-size:calc(11.5px * var(--ss-ui-scale, 1)); color:${ON_CARD_BODY}; flex:1;`);
     row.appendChild(text);
 
     container.appendChild(row);
   }
 }
 
+/**
+ * The English meanings of an LSJ entry: its bold glosses ("trust, put faith in, rely on", "believe"),
+ * skipping Greek forms. Used for the simple view and the Meanings line of the full view.
+ */
+function lsjMeanings(raw: string, max = 6): string[] {
+  const root = new DOMParser().parseFromString(`<div>${raw}</div>`, "text/html").body;
+  const out: string[] = [];
+  for (const b of Array.from(root.querySelectorAll("b"))) {
+    if (b.closest("[class], Level2, Level3, Level4, Level5, Level6")) continue; // sense markers
+    const t = (b.textContent ?? "").replace(/[,;:.\s]+$/, "").replace(/^[,;:\s]+/, "").trim();
+    if (t.length < 2 || t.length > 40 || /^_+/.test(t)) continue;
+    if (/[\u0370-\u03FF\u1F00-\u1FFF]/.test(t) && !/[A-Za-z]{3}/.test(t)) continue;
+    if (!out.some(x => x.toLowerCase() === t.toLowerCase())) out.push(t);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
 function extractSimplePoints(raw: string): string[] {
+  // LSJ entries open with dialect forms and source dates; the simple view shows their meanings.
+  if (isLsjEntry(raw)) {
+    const meanings = lsjMeanings(raw, 5);
+    if (meanings.length) return meanings;
+  }
   const cleaned = cleanForSimple(raw);
   return isGreekEntry(raw) ? extractGreekSimple(cleaned) : extractHebrewSimple(cleaned);
 }
@@ -380,11 +400,133 @@ export function buildAdvancedDefinition(
   raw: string,
   callbacks?: DefCallbacks,
 ): void {
-  container.innerHTML = "";
-  if (isGreekEntry(raw)) {
+  container.empty();
+  if (isLsjEntry(raw)) {
+    buildLsjAdvanced(container, raw);
+  } else if (isGreekEntry(raw)) {
     buildGreekAdvanced(container, raw, callbacks);
   } else {
     buildHebrewAdvanced(container, raw, callbacks);
+  }
+}
+
+// ── LSJ (Liddell–Scott–Jones) advanced ───────────────────────────────────────
+// LSJ entries are HTML: numbered senses as <Level2><b>__I</b></Level2>, <Level3><b>__I.1</b></Level3>…,
+// English meanings in <b>, labels in <i>, and "[Refs 5th c.BC+]" links whose hover text lists the
+// ancient sources. Shown as a meanings summary, then one line per sense, with each reference folded
+// into a small tag (its date range) that opens the citations when tapped. Elements are built one by
+// one from the parsed entry; no HTML is inserted.
+
+/** How many senses show before "Show all"; long entries (λόγος has hundreds) stay readable. */
+const LSJ_SENSES_SHOWN = 14;
+
+function isLsjEntry(raw: string): boolean {
+  return /<Level\d>/i.test(raw) || raw.includes('href="javascript:void(0)"');
+}
+
+function buildLsjAdvanced(container: HTMLElement, raw: string): void {
+  container.setCssProps({
+    "--ss-lsj-accent": PX, "--ss-lsj-mid": PM, "--ss-lsj-body": ON_CARD_BODY, "--ss-lsj-muted": ON_CARD_MUTED,
+  });
+  const src = new DOMParser().parseFromString(`<div>${raw}</div>`, "text/html").body.firstElementChild;
+  if (!src) return;
+
+  const wrap = container.createDiv({ cls: "ss-lsj" });
+  const summary = wrap.createDiv({ cls: "ss-lsj-summary" });
+  const list = wrap.createDiv({ cls: "ss-lsj-senses" });
+  const head = list.createDiv({ cls: "ss-lsj-head" });
+  const senses: HTMLElement[] = [];
+  const glosses: string[] = [];
+  let current: HTMLElement = head;
+
+  const isGreek = (t: string) => /[\u0370-\u03FF\u1F00-\u1FFF]/.test(t) && !/[A-Za-z]{3}/.test(t);
+  const addGloss = (t: string) => {
+    const g = t.replace(/[,;:.\s]+$/, "").replace(/^[,;:\s]+/, "").trim();
+    if (g.length < 2 || g.length > 40 || glosses.length >= 6) return;
+    if (!glosses.some(x => x.toLowerCase() === g.toLowerCase())) glosses.push(g);
+  };
+
+  const visit = (node: Node, into: HTMLElement | null): void => {
+    const out = into ?? current;
+    if (node.nodeType === Node.TEXT_NODE) {
+      let t = node.textContent ?? "";
+      // The [ ] around each reference link: the link becomes a tag of its own.
+      if (node.nextSibling instanceof Element && node.nextSibling.tagName === "A") t = t.replace(/\[\s*$/, "");
+      if (node.previousSibling instanceof Element && node.previousSibling.tagName === "A") t = t.replace(/^\s*\]/, "");
+      if (t) out.appendText(t);
+      return;
+    }
+    if (!(node instanceof Element)) return;
+    const tag = node.tagName.toLowerCase();
+
+    if (/^level\d$/.test(tag)) {
+      // A new numbered sense: "__I.1.b" → indented line marked "b".
+      const depth = Math.min(4, Math.max(0, Number(tag.slice(5)) - 2));
+      const marker = (node.textContent ?? "").replace(/^_+/, "").trim();
+      current = list.createDiv({ cls: "ss-lsj-sense" });
+      current.setCssProps({ "--ss-lsj-depth": String(depth) });
+      current.createSpan({ cls: "ss-lsj-marker", text: marker.split(".").pop() || marker });
+      senses.push(current);
+      return;
+    }
+    if (tag === "br") { out.appendText(" "); return; }
+    if (tag === "b") {
+      const text = node.textContent ?? "";
+      if (!text.trim()) return;
+      const greek = isGreek(text);
+      out.createEl("strong", { cls: greek ? "ss-lsj-greek" : "ss-lsj-gloss", text });
+      if (!greek) addGloss(text);
+      return;
+    }
+    if (tag === "i") {
+      const em = out.createEl("em");
+      node.childNodes.forEach(c => visit(c, em));
+      return;
+    }
+    if (tag === "a") {
+      const label = (node.textContent ?? "").trim();
+      const cite = (node.getAttribute("title") ?? "").trim();
+      const chip = out.createEl("button", {
+        cls: "ss-lsj-ref",
+        text: /^Refs\b/.test(label) ? (label.replace(/^Refs\s*/, "") || "refs") : label,
+      });
+      if (/^(NT|LXX)\b/.test(label)) chip.addClass("is-bible");
+      if (cite) {
+        setTooltip(chip, "Show the sources");
+        chip.setAttribute("aria-expanded", "false");
+        let citeEl: HTMLElement | null = null;
+        chip.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (citeEl) { citeEl.remove(); citeEl = null; chip.setAttribute("aria-expanded", "false"); return; }
+          citeEl = createSpan({ cls: "ss-lsj-cite", text: cite });
+          chip.after(citeEl);
+          chip.setAttribute("aria-expanded", "true");
+        });
+      }
+      return;
+    }
+    // <ref>, <author>, <date>, <u> and anything else: keep the text.
+    node.childNodes.forEach(c => visit(c, into));
+  };
+  src.childNodes.forEach(c => visit(c, null));
+
+  if (!head.textContent?.trim()) head.remove();
+  if (glosses.length) {
+    summary.createSpan({ cls: "ss-lsj-summary-label", text: "Meanings" });
+    summary.createSpan({ cls: "ss-lsj-summary-text", text: glosses.join("; ") });
+  } else {
+    summary.remove();
+  }
+
+  if (senses.length > LSJ_SENSES_SHOWN) {
+    senses.slice(LSJ_SENSES_SHOWN).forEach(s => s.addClass("is-hidden"));
+    const more = wrap.createEl("button", { cls: "ss-lsj-more", text: `Show all ${senses.length} senses` });
+    more.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const showing = !senses[senses.length - 1].hasClass("is-hidden");
+      senses.slice(LSJ_SENSES_SHOWN).forEach(s => s.toggleClass("is-hidden", showing));
+      more.textContent = showing ? `Show all ${senses.length} senses` : "Show fewer";
+    });
   }
 }
 
@@ -406,11 +548,11 @@ function buildGreekAdvanced(
   if (lxxMatch) {
     const lxxEl = document.createElement("div");
     lxxEl.textContent = lxxMatch[0].replace(/^\[|\]$/g, "").trim();
-    lxxEl.style.cssText = `
-      font-size:9.5px; color:${ON_CARD_MUTED}; font-style:italic;
+    setStyleText(lxxEl, `
+      font-size:calc(9.5px * var(--ss-ui-scale, 1)); color:${ON_CARD_MUTED}; font-style:italic;
       margin-bottom:6px; opacity:0.8; line-height:1.4;
       padding-bottom:4px; border-bottom:1px solid ${PM}33;
-    `;
+    `);
     container.appendChild(lxxEl);
     text = text.replace(LXX_INLINE_RE, "").trim();
   }
@@ -423,7 +565,7 @@ function buildGreekAdvanced(
 
   // Remove the opening word form (e.g. "αἰτέω, -ῶ, [...]" before the first meaning)
   // This is the inflected form at the start — strip up to first comma+space after Greek chars
-  text = text.replace(/^[\p{Script=Greek}\p{Script=Hebrew}\s,\-–()\u0300-\u036f\u1F00-\u1FFF]+,\s*/u, "");
+  text = text.replace(/^(?:[\p{Script=Greek}\p{Script=Hebrew}\s,\-–()\u1F00-\u1FFF]|\p{M})+,\s*/u, "");
 
   // Split on __ major sections and __(a) subsections
   // First, collect all markers and their positions
@@ -445,7 +587,7 @@ function buildGreekAdvanced(
   if (!sects.length) {
     // Plain prose — no section markers
     const bodyEl = document.createElement("div");
-    bodyEl.style.cssText = `font-size:11px; color:${ON_CARD_BODY}; line-height:1.75;`;
+    setStyleText(bodyEl, `font-size:calc(11px * var(--ss-ui-scale, 1)); color:${ON_CARD_BODY}; line-height:1.75;`);
     appendInlineTokens(bodyEl, text.trim(), cbs);
     container.appendChild(bodyEl);
   } else {
@@ -453,7 +595,7 @@ function buildGreekAdvanced(
     const preamble = text.slice(0, sects[0].pos).trim();
     if (preamble.length > 2) {
       const pre = document.createElement("div");
-      pre.style.cssText = `font-size:11px; color:${ON_CARD_MUTED}; font-style:italic; margin-bottom:5px;`;
+      setStyleText(pre, `font-size:calc(11px * var(--ss-ui-scale, 1)); color:${ON_CARD_MUTED}; font-style:italic; margin-bottom:5px;`);
       pre.textContent = preamble;
       container.appendChild(pre);
     }
@@ -466,36 +608,36 @@ function buildGreekAdvanced(
       // Separator above top-level sections (except first)
       if (sect.level === 1 && i > 0) {
         const sep = document.createElement("div");
-        sep.style.cssText = `height:1px; background:${PM}; opacity:0.18; margin:5px 0 3px;`;
+        setStyleText(sep, `height:1px; background:${PM}; opacity:0.18; margin:5px 0 3px;`);
         container.appendChild(sep);
       }
 
       const row = document.createElement("div");
-      row.style.cssText = `
+      setStyleText(row, `
         display:flex; align-items:flex-start; gap:5px;
         padding:${sect.level === 1 ? "2px 0 1px" : "1px 0"};
         padding-left:${sect.level === 2 ? "14px" : "0"};
         line-height:1.7;
-      `;
+      `);
 
       // Marker
       const mk = document.createElement("span");
       mk.textContent = sect.marker;
-      mk.style.cssText = `
+      setStyleText(mk, `
         font-size:${sect.level === 1 ? "10.5px" : "9.5px"}; font-weight:700;
         color:${sect.level === 1 ? ON_CARD_ACCENT : PM}; flex-shrink:0;
         min-width:${sect.level === 1 ? "20px" : "16px"};
         padding-top:1px; opacity:${sect.level === 1 ? "0.85" : "0.65"};
-      `;
+      `);
       row.appendChild(mk);
 
       const bodyEl = document.createElement("span");
-      bodyEl.style.cssText = `
+      setStyleText(bodyEl, `
         flex:1; min-width:0;
         font-size:${sect.level === 1 ? "11.5px" : "11px"};
         font-weight:${sect.level === 1 ? "500" : "400"};
         color:${ON_CARD_BODY}; line-height:inherit;
-      `;
+      `);
       appendInlineTokens(bodyEl, body, cbs);
       row.appendChild(bodyEl);
       container.appendChild(row);
@@ -505,10 +647,10 @@ function buildGreekAdvanced(
   // SYN footer
   if (synText) {
     const sep = document.createElement("div");
-    sep.style.cssText = `height:1px; background:${PM}; opacity:0.2; margin:6px 0 4px;`;
+    setStyleText(sep, `height:1px; background:${PM}; opacity:0.2; margin:6px 0 4px;`);
     container.appendChild(sep);
     const synEl = document.createElement("div");
-    synEl.style.cssText = `font-size:10px; color:${ON_CARD_MUTED}; font-style:italic; line-height:1.5;`;
+    setStyleText(synEl, `font-size:calc(10px * var(--ss-ui-scale, 1)); color:${ON_CARD_MUTED}; font-style:italic; line-height:1.5;`);
     appendInlineTokens(synEl, synText, cbs);
     container.appendChild(synEl);
   }
@@ -550,7 +692,7 @@ function buildHebrewAdvanced(
   if (!items.length) {
     // Plain text fallback
     const el = document.createElement("div");
-    el.style.cssText = `font-size:11px; color:${ON_CARD_BODY}; line-height:1.7;`;
+    setStyleText(el, `font-size:calc(11px * var(--ss-ui-scale, 1)); color:${ON_CARD_BODY}; line-height:1.7;`);
     appendInlineTokens(el, text, cbs);
     container.appendChild(el);
   } else {
@@ -562,35 +704,35 @@ function buildHebrewAdvanced(
       // Separator above top-level items (except first)
       if (item.level === 0 && i > 0) {
         const sep = document.createElement("div");
-        sep.style.cssText = `height:1px; background:${PM}; opacity:0.13; margin:4px 0 2px;`;
+        setStyleText(sep, `height:1px; background:${PM}; opacity:0.13; margin:4px 0 2px;`);
         container.appendChild(sep);
       }
 
       const row = document.createElement("div");
-      row.style.cssText = `
+      setStyleText(row, `
         display:flex; align-items:flex-start; gap:5px;
         padding:${item.level === 0 ? "2px 0" : "1px 0"};
         padding-left:${item.level === 1 ? "14px" : item.level === 2 ? "26px" : "0"};
         line-height:1.65;
-      `;
+      `);
 
       const mk = document.createElement("span");
       mk.textContent = `${item.marker})`;
-      mk.style.cssText = `
+      setStyleText(mk, `
         font-size:${item.level === 0 ? "10.5px" : "9px"}; font-weight:700;
         color:${item.level === 0 ? ON_CARD_ACCENT : PM}; flex-shrink:0;
         min-width:${item.level === 0 ? "20px" : "16px"};
         opacity:${item.level === 0 ? "0.85" : "0.6"}; padding-top:1px;
-      `;
+      `);
       row.appendChild(mk);
 
       const bodyEl = document.createElement("span");
-      bodyEl.style.cssText = `
+      setStyleText(bodyEl, `
         flex:1; min-width:0;
         font-size:${item.level === 0 ? "11.5px" : item.level === 1 ? "11px" : "10.5px"};
         font-weight:${item.level === 0 ? "500" : "400"};
         color:${ON_CARD_BODY}; line-height:inherit;
-      `;
+      `);
       appendInlineHebrew(bodyEl, body, cbs);
       row.appendChild(bodyEl);
       container.appendChild(row);
@@ -600,10 +742,10 @@ function buildHebrewAdvanced(
   // Aramaic footer
   if (aramNote) {
     const sep = document.createElement("div");
-    sep.style.cssText = `height:1px; background:${PM}; opacity:0.2; margin:6px 0 4px;`;
+    setStyleText(sep, `height:1px; background:${PM}; opacity:0.2; margin:6px 0 4px;`);
     container.appendChild(sep);
     const el = document.createElement("div");
-    el.style.cssText = `font-size:10px; color:${ON_CARD_MUTED}; font-style:italic; line-height:1.5;`;
+    setStyleText(el, `font-size:calc(10px * var(--ss-ui-scale, 1)); color:${ON_CARD_MUTED}; font-style:italic; line-height:1.5;`);
     appendInlineTokens(el, aramNote, cbs);
     container.appendChild(el);
   }
@@ -664,33 +806,33 @@ function makeVerseChip(refStr: string, cbs?: DefCallbacks): HTMLElement {
   chip.textContent = refStr;
   const clickable = !!(cbs?.onVerseRef);
   const hoverable = !!(cbs?.getVerseText || cbs?.onVerseRef);
-  chip.style.cssText = `
-    display:inline-block; font-size:9.5px; font-weight:600;
+  setStyleText(chip, `
+    display:inline-block; font-size:calc(9.5px * var(--ss-ui-scale, 1)); font-weight:600;
     color:${PD}; background:${PL}; border:1px solid ${PM}66;
     border-radius:3px; padding:0 4px; margin:0 2px;
     line-height:1.75; vertical-align:baseline;
     ${hoverable ? "cursor:pointer;" : ""}
     transition:background 0.12s, color 0.12s; white-space:nowrap;
-  `;
+  `);
   if (hoverable) {
     chip.addEventListener("mouseenter", () => {
-      chip.style.background = PM;
-      chip.style.color = "#fff";
-      chip.style.borderColor = PM;
+      setStyle(chip, "background", PM);
+      fixStyle(chip, "ss-s-color__fff");
+      setStyle(chip, "border-color", PM);
       if (cbs?.getVerseText) {
         const t = cbs.getVerseText(refStr);
         if (t) showRefPreview(chip, t);
       }
     });
     chip.addEventListener("mouseleave", () => {
-      chip.style.background = PL;
-      chip.style.color = PD;
-      chip.style.borderColor = `${PM}66`;
+      setStyle(chip, "background", PL);
+      setStyle(chip, "color", PD);
+      setStyle(chip, "border-color", `${PM}66`);
       hideRefPreview();
     });
   }
   if (clickable) {
-    chip.addEventListener("click", e => { e.stopPropagation(); cbs!.onVerseRef!(refStr); });
+    chip.addEventListener("click", e => { e.stopPropagation(); cbs.onVerseRef!(refStr); });
   }
   return chip;
 }
@@ -698,20 +840,20 @@ function makeVerseChip(refStr: string, cbs?: DefCallbacks): HTMLElement {
 function makeStrongsChip(num: string, cbs?: DefCallbacks): HTMLElement {
   const chip = document.createElement("span");
   chip.textContent = num;
-  chip.style.cssText = `
-    display:inline-block; font-size:8.5px; font-weight:700;
+  setStyleText(chip, `
+    display:inline-block; font-size:calc(8.5px * var(--ss-ui-scale, 1)); font-weight:700;
     color:${P}; background:${P}18; border:1px solid ${PM}55;
     border-radius:3px; padding:0 4px; margin:0 2px;
     line-height:1.75; vertical-align:baseline;
     font-family:var(--font-monospace,'Courier New',monospace);
     ${cbs?.onStrongsNum ? "cursor:pointer;" : ""}
     transition:background 0.12s, color 0.12s; white-space:nowrap;
-  `;
+  `);
   if (cbs?.onStrongsNum) {
-    chip.title = `Look up ${num}`;
-    chip.addEventListener("mouseenter", () => { chip.style.background = P; chip.style.color = "#fff"; chip.style.borderColor = P; });
-    chip.addEventListener("mouseleave", () => { chip.style.background = `${P}18`; chip.style.color = P; chip.style.borderColor = `${PM}55`; });
-    chip.addEventListener("click", e => { e.stopPropagation(); cbs!.onStrongsNum!(num); });
+    setTooltip(chip, `Look up ${num}`);
+    chip.addEventListener("mouseenter", () => { setStyle(chip, "background", P); fixStyle(chip, "ss-s-color__fff"); setStyle(chip, "border-color", P); });
+    chip.addEventListener("mouseleave", () => { setStyle(chip, "background", `${P}18`); setStyle(chip, "color", P); setStyle(chip, "border-color", `${PM}55`); });
+    chip.addEventListener("click", e => { e.stopPropagation(); cbs.onStrongsNum!(num); });
   }
   return chip;
 }
@@ -719,22 +861,22 @@ function makeStrongsChip(num: string, cbs?: DefCallbacks): HTMLElement {
 function makeStemBadge(stem: string): HTMLElement {
   const el = document.createElement("span");
   el.textContent = stem;
-  el.style.cssText = `
-    display:inline-block; font-size:8.5px; font-weight:700;
+  setStyleText(el, `
+    display:inline-block; font-size:calc(8.5px * var(--ss-ui-scale, 1)); font-weight:700;
     color:#fff; background:${P}; border-radius:3px;
     padding:1px 5px; margin:0 3px; line-height:1.6;
     vertical-align:baseline; white-space:nowrap; opacity:0.9;
-  `;
+  `);
   return el;
 }
 
 function makeTechSpan(abbr: string): HTMLElement {
   const el = document.createElement("span");
   el.textContent = abbr;
-  el.style.cssText = `
-    font-size:10px; color:${ON_CARD_MUTED}; font-style:italic;
+  setStyleText(el, `
+    font-size:calc(10px * var(--ss-ui-scale, 1)); color:${ON_CARD_MUTED}; font-style:italic;
     opacity:0.75; letter-spacing:0.01em;
-  `;
+  `);
   return el;
 }
 

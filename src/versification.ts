@@ -10,7 +10,7 @@ export function setVersificationData(data: Record<string, any>): void {
   rangeMappings.length = 0;
   // Range declarations carry the actual coordinate change. Individual Nec./Acd.
   // annotations describe textual differences and must not override that change.
-  for (const [key, value] of Object.entries(data.eng2grk ?? {}) as Array<[string, string]>) {
+  for (const [key, value] of Object.entries<string>(data.eng2grk ?? {})) {
     const a = key.match(/^([A-Za-z0-9]+)\.(\d+):(\d+)-(\d+)$/);
     const b = value.match(/^([A-Za-z0-9]+)\.(\d+):(\d+)-(\d+)$/);
     if (a && b) rangeMappings.push({book: a[1], chapter: +a[2], first: +a[3], last: +a[4], toBook: b[1], toChapter: +b[2], toVerse: +b[3]});

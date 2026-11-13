@@ -65,7 +65,7 @@ async function getLazyBook(subdir: string, bookName: string): Promise<Record<str
   if (!_vaultAdapter || !_pluginDir) return null;
   const path = normalizePath(`${_pluginDir}/${subdir}/${bookName.replace(/[/:*?"<>|]/g, "_")}.json`);
   const task = _vaultAdapter.read(path).then((raw: string) => {
-    const data = normalizeKeys(JSON.parse(raw)) as Record<string, CompactWord[]>;
+    const data = normalizeKeys<CompactWord[]>(JSON.parse(raw));
     if (lazyBooks.size >= 3) lazyBooks.delete(lazyBooks.keys().next().value);
     lazyBooks.set(key, data);
     return data;

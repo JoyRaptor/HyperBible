@@ -103,7 +103,7 @@ function ensureVectorsDecoded(): void {
   for (let i = 0; i < f16.length; i++) out[i] = lut[f16[i]];
   verseVectors    = out;
   verseVectorsF16 = null;
-  console.log(`ScriptureScribe: decoded ${out.length / dims} verse vectors (${dims}d float16→f32)`);
+  console.debug(`ScriptureScribe: decoded ${out.length / dims} verse vectors (${dims}d float16→f32)`);
 }
 
 // ── Load pre-shipped verse vectors ────────────────────────────────────────────
@@ -130,7 +130,7 @@ export async function loadVerseVectors(app: App, pluginDir: string): Promise<voi
     // buf.slice copies to a fresh 2-byte-aligned buffer; a Uint16Array view
     // directly onto buf throws whenever refsLen is odd.
     verseVectorsF16 = new Uint16Array(buf.slice(vectorStart));
-    console.log(`ScriptureScribe: loaded ${verseCount} verse vector refs (${dims}d, decode deferred)`);
+    console.debug(`ScriptureScribe: loaded ${verseCount} verse vector refs (${dims}d, decode deferred)`);
   } catch (e) {
     console.warn("ScriptureScribe: verse vector load failed", e);
   }
@@ -202,7 +202,7 @@ async function trySmartConnectionsPipeline(app: App): Promise<boolean> {
       embedModel.model_config?.model_key ?? embedModel.config?.model_key ?? ""
     ).toLowerCase();
     if (!modelId.includes("minilm-l6")) {
-      console.info(
+      console.debug(
         `ScriptureScribe: Smart Connections model "${modelId || "unknown"}" is not ` +
         `all-MiniLM-L6-v2 — bridge skipped so cosine scores stay valid.`
       );
@@ -216,7 +216,7 @@ async function trySmartConnectionsPipeline(app: App): Promise<boolean> {
 
     // Belt-and-braces dims check on top of the identity check above.
     if ((verseVectors || verseVectorsF16) && testArr.length !== dims) {
-      console.info(
+      console.debug(
         `ScriptureScribe: Smart Connections model (${testArr.length}d) ≠ ` +
         `verse-vectors.bin (${dims}d). Cosine search disabled; TF-IDF active.`
       );
@@ -229,30 +229,26 @@ async function trySmartConnectionsPipeline(app: App): Promise<boolean> {
       return v instanceof Float32Array ? v : new Float32Array(v);
     };
     pipelineSource = "smart-connections";
-    console.log("ScriptureScribe: using Smart Connections embedding model for semantic search");
+    console.debug("ScriptureScribe: using Smart Connections embedding model for semantic search");
     return true;
   } catch (e) {
-    console.info("ScriptureScribe: Smart Connections bridge failed —", (e as Error).message);
+    console.debug("ScriptureScribe: Smart Connections bridge failed —", (e as Error).message);
     return false;
   }
 }
 
 // ── Xenova/transformers — primary standalone runtime ──────────────────────────
 //
-// Works on desktop Obsidian when the plugin has network access for the initial
-// WASM + model download. Uses jsDelivr CDN for WASM runtime so no local file
-// serving is required. Mobile Obsidian often blocks this due to sandbox
-// restrictions — SC bridge or TF-IDF handles those cases.
+// The WASM engine is bundled in main.js; the model weights (~23 MB) are fetched
+// once from Hugging Face and cached by the browser. If that fails (offline, or a
+// mobile sandbox), the SC bridge or TF-IDF keyword search takes over.
 
 async function tryXenovaPipeline(): Promise<boolean> {
   try {
     if (!semanticApp || !semanticDir) return false;
-    // This is our own locally installed, compiled plugin code. Loading it the
-    // same way as Obsidian loads main.js also works with mobile vault adapters.
-    const code = await semanticApp.vault.adapter.read(`${semanticDir}/semantic-runtime.js`);
-    const runtimeModule = {exports: {} as any};
-    new Function("require", "module", "exports", code)(require, runtimeModule, runtimeModule.exports);
-    const pipe = await runtimeModule.exports.createEmbeddingPipeline();
+    // Bundled into main.js and evaluated only on the first concept search.
+    const { createEmbeddingPipeline } = await import("./semanticRuntime");
+    const pipe = await createEmbeddingPipeline();
 
     // Confirm the model actually works before committing
     const testOut = await pipe("test", { pooling: "mean", normalize: true });
@@ -263,10 +259,10 @@ async function tryXenovaPipeline(): Promise<boolean> {
       return out.data as Float32Array;
     };
     pipelineSource = "xenova";
-    console.log("ScriptureScribe: Xenova/transformers embedding model loaded");
+    console.debug("ScriptureScribe: Xenova/transformers embedding model loaded");
     return true;
   } catch (e) {
-    console.info(
+    console.debug(
       "ScriptureScribe: Xenova/transformers unavailable (V4-patch) —",
       (e as Error).message
     );
@@ -292,7 +288,7 @@ export async function loadEmbeddingPipeline(app?: App): Promise<void> {
 
   // 3. TF-IDF — no pipeline; handled directly in semanticVerseSearch
   pipelineSource = "none";
-  console.info("ScriptureScribe: no embedding runtime available — TF-IDF active for concept search.");
+  console.debug("ScriptureScribe: no embedding runtime available — TF-IDF active for concept search.");
 }
 
 /** Called from main.ts after KJV data loads so TF-IDF always has verse refs */

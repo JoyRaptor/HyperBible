@@ -1,3 +1,4 @@
+import type { GrammarLevel } from "./grammar";
 export type EmbedStyle = "link" | "tooltip" | "quote";
 export type CardTrigger = "always" | "shift" | "ctrl";
 export type TooltipStyle = "auto" | "hover" | "bottom-sheet";
@@ -51,6 +52,10 @@ export interface ScriptureScribeSettings {
     cardTrigger: CardTrigger;
     /** Hide the mouse pointer while a card is showing */
     cardHideCursor: boolean;
+    /** Calm the plugin's animations (flashes, springs, ripples). Off by default. */
+    reduceMotion: boolean;
+    /** Size of the plugin's interface text (labels, buttons, word cards) in percent. Bible text has its own size. */
+    uiTextScale: number;
   };
   readingPanel: {
     /** Side the panel was last docked on — persisted so it re-opens there */
@@ -105,6 +110,8 @@ export interface ScriptureScribeSettings {
     uiMode: MorphUIMode;
     /** Surface exegetical teaching notes for significant constructions */
     showTeachingNotes: boolean;
+    /** How grammar is explained: everyday words (beginner), names with meanings (learner), or compact (scholar). */
+    grammarLevel: GrammarLevel;
   };
 }
 
@@ -135,6 +142,8 @@ export const DEFAULT_SETTINGS: ScriptureScribeSettings = {
     cardSkin: "",
     cardTrigger: "always",
     cardHideCursor: true,
+    reduceMotion: false,
+    uiTextScale: 100,
   },
   readingPanel: {
     lastSide: "right",
@@ -172,6 +181,7 @@ export const DEFAULT_SETTINGS: ScriptureScribeSettings = {
     enabled:          true,
     uiMode:           "simple",
     showTeachingNotes:true,
+    grammarLevel:     "learner",
   },
 };
 

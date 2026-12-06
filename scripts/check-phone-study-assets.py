@@ -3,7 +3,7 @@ import hashlib,json,pathlib,subprocess
 project=pathlib.Path(__file__).resolve().parent.parent
 adb=r'C:/Users/JoyRaptor/AppData/Local/Android/Sdk/platform-tools/adb.exe'
 phone='192.168.1.151:38649'
-plugin='/storage/0000-0000/ObsidianBrain/.obsidian/plugins/scripture-scribe'
+plugin='/storage/0000-0000/ObsidianBrain/.obsidian/plugins/hyperbible'
 folders=['definitions','greek-books','hebrew-books','lxx-books','search-data']
 expected={str(p.relative_to(project/'runtime-data')).replace('\\','/'):hashlib.sha256(p.read_bytes()).hexdigest()
           for folder in folders for p in (project/'runtime-data'/folder).glob('*.json')}

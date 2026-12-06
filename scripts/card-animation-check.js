@@ -1,5 +1,5 @@
 (async () => {
- const card = app.plugins.plugins['scripture-scribe'].tooltip.card;
+ const card = app.plugins.plugins['hyperbible'].tooltip.card;
  if (!card.frame) throw Error('Open a recording card before this check');
  // Same plugin-owned srcdoc in a temporary instrumented frame. The production
  // card keeps its sandbox; this clone lets the test sample layout directly.

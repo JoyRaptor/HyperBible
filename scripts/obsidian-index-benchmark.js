@@ -1,5 +1,5 @@
 (async()=>{
- const p=app.plugins.plugins['scripture-scribe'];
+ const p=app.plugins.plugins['hyperbible'];
  p.tooltip.card.hide(true);
  await p.scanPromise;
  const original=app.vault.cachedRead;

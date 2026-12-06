@@ -1,5 +1,5 @@
 (async () => {
- const p = app.plugins.plugins['scripture-scribe'];
+ const p = app.plugins.plugins['hyperbible'];
  const el = document.createElement('div');
  el.innerHTML = '<p>as Paul 1 Cor 6:11 says and v. 12</p><p><strong>Rom</strong> 7:25–8:1</p><p><a>Jn 3:16</a> and <code>Jude 5</code></p>';
  p.highlightInElement(el, null);

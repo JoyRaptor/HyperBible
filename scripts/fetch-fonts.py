@@ -1,6 +1,6 @@
 """Download the Bible-text fonts into a plugin folder's fonts/ directory (they ship with the Bible data).
 
-  python scripts/fetch-fonts.py "<vault>/.obsidian/plugins/scripture-scribe"
+  python scripts/fetch-fonts.py "<vault>/.obsidian/plugins/hyperbible"
 
 Writes fonts/<file>.woff2 (Latin and Latin Extended subsets), fonts/fonts.json (read by src/fonts.ts)
 and fonts/LICENSES/<family>.txt (each font's SIL Open Font License, from github.com/google/fonts).

@@ -1,6 +1,7 @@
 # Dependencies and build scratch
 node_modules/
 scripts/.golden-bundle.cjs
+scripts/.migrate-id-test.cjs
 
 # Backups, review snapshots, scratch clones
 old-backups/

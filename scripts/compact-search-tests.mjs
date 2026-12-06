@@ -7,7 +7,7 @@ if(!process.argv[2]){
  assert.deepEqual(results[1].queries,results[0].queries);
  console.log(JSON.stringify({status:'PASS',queries:queries.length,wordSearchResults:'identical across all results, not just top 10',originalHeapMB:results[0].heapMB,compactHeapMB:results[1].heapMB}));
 }else{
- console.log=console.debug=()=>{};const api=createRequire(import.meta.url)('./.compact-search-test.cjs');const source='C:/ObsidianBrain/.obsidian/plugins/scripture-scribe';
+ console.log=console.debug=()=>{};const api=createRequire(import.meta.url)('./.compact-search-test.cjs');const source=['hyperbible','scripture-scribe'].map(id=>'C:/ObsidianBrain/.obsidian/plugins/'+id).find(p=>fs.existsSync(p+'/kjv.json'));
  api.setKJVData(JSON.parse(fs.readFileSync(path.join(source,'kjv.json'),'utf8')));
  if(process.argv[2]==='original'){
   api.setGreekData(JSON.parse(fs.readFileSync(path.join(source,'strongs-greek.json'),'utf8')));api.setHebrewData(JSON.parse(fs.readFileSync(path.join(source,'strongs-hebrew.json'),'utf8')));api.setLXXData(JSON.parse(fs.readFileSync(path.join(source,'strongs-lxx.json'),'utf8')));

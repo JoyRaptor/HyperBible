@@ -1,7 +1,7 @@
 import esbuild from 'esbuild';import fs from 'node:fs';import path from 'node:path';import {createRequire} from 'node:module';import assert from 'node:assert/strict';import {performance} from 'node:perf_hooks';
 await esbuild.build({stdin:{contents:`export * from './src/parser';export * from './src/fetcher';export * from './src/interlinear';export * from './src/versification';export * from './src/settings';export * from './src/dataLoader';export * from './src/vaultIndex';export {TFile} from 'obsidian';export * from './src/verseOfTheDay';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:'scripts/.runtime-tests.cjs',alias:{obsidian:'./scripts/stubs/obsidian.mjs','@xenova/transformers':'./scripts/stubs/xenova.mjs'},logLevel:'silent',loader:{'.gz':'binary'}});
 const require=createRequire(import.meta.url),api=require('./.runtime-tests.cjs');
-const root='C:/ObsidianBrain/.obsidian/plugins/scripture-scribe';const reads=[];
+const root=['hyperbible','scripture-scribe'].map(id=>'C:/ObsidianBrain/.obsidian/plugins/'+id).find(p=>fs.existsSync(p+'/kjv.json'));const reads=[];
 const adapter={read:async p=>{reads.push(p);const file=p.replace(/^plugin\//,'');const derived=path.join('runtime-data',file);return fs.promises.readFile(fs.existsSync(derived)?derived:path.join(root,file),'utf8');}};
 api.configureDataLoader('plugin',adapter);api.initLazyLoader('plugin',adapter);
 assert.equal(reads.length,0,'startup must not eagerly read a Bible or dictionary');

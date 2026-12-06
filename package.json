@@ -10,7 +10,7 @@
     "generate-vectors": "ts-node scripts/generateVectors.ts",
     "golden": "node scripts/golden-search.mjs --check",
     "golden:update": "node scripts/golden-search.mjs --update",
-    "test": "node scripts/review-tests.mjs && node scripts/runtime-tests.mjs && node scripts/compact-search-tests.mjs && npm run golden"
+    "test": "node scripts/review-tests.mjs && node scripts/migrate-id-tests.mjs && node scripts/runtime-tests.mjs && node scripts/compact-search-tests.mjs && npm run golden"
   },
   "keywords": [
     "obsidian",

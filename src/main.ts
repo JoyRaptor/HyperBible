@@ -22,6 +22,7 @@ import { configureSemanticSearch } from "./semanticSearch";
 import { configureDataLoader, clearDataLoader } from "./dataLoader";
 import { isDataInstalled, installData, DATA_SIZE_MB } from "./dataInstaller";
 import { configureFonts } from "./fonts";
+import { migrateFromOldId } from "./migrateId";
 
 function buildCM6Plugin(getTooltip: () => ScriptureTooltip | null, getSettings: () => HyperbibleSettings) {
   return ViewPlugin.fromClass(class {
@@ -93,7 +94,11 @@ export default class HyperbiblePlugin extends Plugin {
   private hoverTimer: ReturnType<typeof setTimeout> | null = null;
 
   async onload(): Promise<void> {
+    let migrated = false;
+    try { migrated = await migrateFromOldId(this.app, this.manifest.dir!); }
+    catch (error) { console.warn("Hyperbible: moving data from ScriptureScribe failed", error); }
     await this.loadSettings();
+    if (migrated) new Notice("Hyperbible brought over your ScriptureScribe settings and Bible data, and turned the old plugin off. You can delete ScriptureScribe in Settings → Community plugins.", 10000);
     configureEmbedEngine(this.app);
     try {
       const key = "scripture-scribe-index-device";

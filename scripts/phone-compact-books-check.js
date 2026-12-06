@@ -1,5 +1,5 @@
 (async()=>{
- const p=app.plugins.plugins['scripture-scribe'];const panel=await p.activatePanel();
+ const p=app.plugins.plugins['hyperbible'];const panel=await p.activatePanel();
  if(!p.getReadingPanel())throw Error('Mobile panel routing lost');
  panel.enterBibleMode();panel.bibleModeView.openNav('book');await new Promise(r=>setTimeout(r,800));
  const nav=panel.bibleModeView.navContainer;const inner=nav.firstElementChild;inner.scrollTop=0;

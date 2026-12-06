@@ -6,7 +6,8 @@ import { Unzip, UnzipInflate } from "fflate";
  *
  * Obsidian's plugin directory installs only main.js, manifest.json and styles.css. The Bible texts,
  * lexicons, interlinear and search data (~280 MB unpacked) come from this version's GitHub release:
- * the same scripture-scribe.zip offered for manual install. Manual installs already contain the data,
+ * the zip offered for manual install (named scripture-scribe.zip up to the 1.0.0 data release, from
+ * before the rename to Hyperbible). Manual installs already contain the data,
  * so nothing is downloaded for them.
  */
 export const DATA_VERSION = "1.0.0";
@@ -41,7 +42,7 @@ export async function installData(adapter: DataAdapter, dir: string, progress: P
   const unzip = new Unzip();
   unzip.register(UnzipInflate);
   unzip.onfile = file => {
-    const rel = file.name.replace(/^[^/]*\//, ""); // drop the top-level "scripture-scribe/" folder
+    const rel = file.name.replace(/^[^/]*\//, ""); // drop the top-level plugin folder
     if (!rel || rel.endsWith("/") || SKIP.has(rel) || rel.includes("..")) return;
     const parts: Uint8Array[] = [];
     file.ondata = (err, chunk, final) => {

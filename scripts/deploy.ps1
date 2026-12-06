@@ -1,7 +1,7 @@
 param([string]$Vault = 'C:\ObsidianBrain')
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
-$plugin = Join-Path $Vault '.obsidian\plugins\scripture-scribe'
+$plugin = Join-Path $Vault '.obsidian\plugins\hyperbible'
 foreach ($file in @('main.js','manifest.json','styles.css')) {
   $source = Join-Path $project $file
   if (!(Test-Path -LiteralPath $source)) { throw "Missing build output: $source" }
@@ -19,4 +19,4 @@ foreach ($file in @('main.js','manifest.json','styles.css')) {
 foreach ($file in @('kjv-formatted.json','enoch-charles.json')) {
   Copy-Item -LiteralPath (Join-Path $project "runtime-data\$file") -Destination $plugin -Force
 }
-Write-Output "Deployed Scripture Scribe to $plugin. Reload the plugin or restart Obsidian."
+Write-Output "Deployed Hyperbible to $plugin. Reload the plugin or restart Obsidian."

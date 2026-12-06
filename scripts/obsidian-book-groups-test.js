@@ -1,5 +1,5 @@
 (async()=>{
- const p=app.plugins.plugins['scripture-scribe'];p.tooltip.card.hide(true);
+ const p=app.plugins.plugins['hyperbible'];p.tooltip.card.hide(true);
  const panel=await p.activatePanel();panel.enterBibleMode();panel.bibleModeView.openNav('book');
  const nav=panel.bibleModeView.navContainer;
  const text=nav.textContent;

@@ -14,12 +14,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/JoyRaptor/Hyperbible/releases/latest/download/scripture-scribe.zip"><img src="docs/images/readme-button.png" width="440" alt="Download Hyperbible: one zip, everything included"></a>
+  <a href="https://github.com/JoyRaptor/Hyperbible/releases/latest/download/hyperbible.zip"><img src="docs/images/readme-button.png" width="440" alt="Download Hyperbible: one zip, everything included"></a>
 </p>
 
 <p align="center">
   <b>Or get the full study vault</b>: Hyperbible and the Orchard Tree already installed, with the real studies, as seen on <a href="https://www.youtube.com/playlist?list=PLgxNk3D5DVOfHKKx-UaiHH4urLASes8Lu">JoyRaptor's Bible studies</a>.<br>
-  <a href="https://github.com/JoyRaptor/Hyperbible/releases/latest/download/ScriptureScribe-demo-vault.zip"><b>⬇ Download the study vault (84 MB)</b></a>
+  <a href="https://github.com/JoyRaptor/Hyperbible/releases/latest/download/Hyperbible-demo-vault.zip"><b>⬇ Download the study vault (84 MB)</b></a>
 </p>
 
 <p align="center">
@@ -81,18 +81,18 @@ Bible software like Logos and e-Sword was built around a library, with a notes p
 
 > **No coding, no terminal.** The download already includes the Bible, Hebrew, Greek and lexicon data (77 MB zipped, about 210 MB installed).
 
-> **Just want to look around?** Download the **[demo vault](https://github.com/JoyRaptor/Hyperbible/releases/latest/download/ScriptureScribe-demo-vault.zip)**: real study notes with Hyperbible already installed. Unzip it, choose *Open folder as vault* in Obsidian, click *Trust author and enable plugins*, and follow the 5-minute tour in "Start Here".
+> **Just want to look around?** Download the **[demo vault](https://github.com/JoyRaptor/Hyperbible/releases/latest/download/Hyperbible-demo-vault.zip)**: real study notes with Hyperbible already installed. Unzip it, choose *Open folder as vault* in Obsidian, click *Trust author and enable plugins*, and follow the 5-minute tour in "Start Here".
 
-1. **[Download `scripture-scribe.zip`](https://github.com/JoyRaptor/Hyperbible/releases/latest/download/scripture-scribe.zip)**
-2. **Unzip it.** You get one folder named `scripture-scribe`.
+1. **[Download `hyperbible.zip`](https://github.com/JoyRaptor/Hyperbible/releases/latest/download/hyperbible.zip)**
+2. **Unzip it.** You get one folder named `hyperbible`.
 3. **Open your vault's plugins folder:** `<your vault>/.obsidian/plugins/`
    - `.obsidian` is hidden. To see it:
      - **Windows:** File Explorer → View → Show → *Hidden items*
      - **Mac:** in Finder press `Cmd + Shift + .`
    - Not sure where your vault is? In Obsidian, click the vault name at the bottom left and choose *Manage vaults*.
    - If there's no `plugins` folder, create one.
-4. **Move the `scripture-scribe` folder into `plugins`.**
-   You should end up with `.obsidian/plugins/scripture-scribe/main.js`.
+4. **Move the `hyperbible` folder into `plugins`.**
+   You should end up with `.obsidian/plugins/hyperbible/main.js`.
 5. In Obsidian open **Settings → Community plugins**, turn off **Restricted mode**, click the refresh icon, and switch **Hyperbible** on.
 6. Type `John 3:16` in a note and hover it. 🎉
 
@@ -101,7 +101,7 @@ Bible software like Logos and e-Sword was built around a library, with a notes p
 <details>
 <summary><b>Updating</b></summary>
 
-Download the new zip and replace the `scripture-scribe` folder. Your settings are kept: they live in `data.json`, which the zip never includes.
+Download the new zip and replace the `hyperbible` folder. Your settings are kept: they live in `data.json`, which the zip never includes.
 </details>
 
 <details>
@@ -109,7 +109,7 @@ Download the new zip and replace the `scripture-scribe` folder. Your settings ar
 
 | Problem | Fix |
 |---|---|
-| Plugin isn't listed | The folder must be exactly `.obsidian/plugins/scripture-scribe/` with `manifest.json` directly inside, not nested one level deeper. Click the refresh icon in Community plugins. |
+| Plugin isn't listed | The folder must be exactly `.obsidian/plugins/hyperbible/` with `manifest.json` directly inside, not nested one level deeper. Click the refresh icon in Community plugins. |
 | Nothing is underlined | Check the plugin is enabled and you're in a note, not a canvas. Try `John 3:16`. |
 | First lookup is slow | The Greek, Hebrew and search data loads on demand, so the first lookup of each kind takes longest. |
 
@@ -121,7 +121,7 @@ Hyperbible works offline once its data is installed. It has no account, no ads a
 
 | When | Service | Why |
 |---|---|---|
-| **Once, after installing from Obsidian's Community plugins** | [GitHub Releases](https://github.com/JoyRaptor/Hyperbible/releases) (this repository) | Obsidian installs only the plugin's code, so the Bible, Hebrew, Greek, lexicon and search data (`scripture-scribe.zip`, about 78 MB) is downloaded from this version's release. The zip install above already includes it, so nothing is downloaded. |
+| **Once, after installing from Obsidian's Community plugins** | [GitHub Releases](https://github.com/JoyRaptor/Hyperbible/releases) (this repository) | Obsidian installs only the plugin's code, so the Bible, Hebrew, Greek, lexicon and search data (`hyperbible.zip`, about 78 MB) is downloaded from this version's release. The zip install above already includes it, so nothing is downloaded. |
 | **Once, the first time you search by meaning** | [Hugging Face](https://huggingface.co/Xenova/all-MiniLM-L6-v2) | The small language model (about 23 MB) that turns your search into a meaning. Until it's downloaded, meaning search falls back to keyword scoring. |
 | When you pick WEB, ASV, Young's, Darby or Douay-Rheims | [bible-api.com](https://bible-api.com) | Fetches the verse text in that translation (the reference is sent, nothing else). |
 | When you open a Greek or Hebrew word the offline data doesn't cover | [bolls.life](https://bolls.life), [jsDelivr](https://www.jsdelivr.com) (openscriptures/strongs) | Fallback lookups for interlinear text and Strong's entries. |
@@ -167,7 +167,7 @@ npm test
 
 To check which addresses a note links, without Obsidian: `node scripts/check-addresses.mjs "note.md"`.
 
-Copy `main.js`, `manifest.json`, `styles.css` and the data files into `<vault>/.obsidian/plugins/scripture-scribe/`. Most people should use the [release zip](https://github.com/JoyRaptor/Hyperbible/releases/latest) instead, because it bundles the data. [DATA-SOURCES.md](DATA-SOURCES.md) says where each dataset comes from.
+Copy `main.js`, `manifest.json`, `styles.css` and the data files into `<vault>/.obsidian/plugins/hyperbible/`. Most people should use the [release zip](https://github.com/JoyRaptor/Hyperbible/releases/latest) instead, because it bundles the data. [DATA-SOURCES.md](DATA-SOURCES.md) says where each dataset comes from.
 
 The website lives in [`docs/`](docs/) and is served by GitHub Pages. The README images are rendered from [`docs/brand/readme-art.html`](docs/brand/readme-art.html) by [`scripts/render-readme-art.sh`](scripts/render-readme-art.sh).
 </details>

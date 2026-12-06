@@ -1,6 +1,6 @@
 import json,re,pathlib
 root=pathlib.Path(r'C:\+Projects\Scripture-scribe')
-installed=pathlib.Path(r'C:\ObsidianBrain\.obsidian\plugins\scripture-scribe')
+installed=pathlib.Path(r'C:\ObsidianBrain\.obsidian\plugins\hyperbible')
 def canon(s):
  for a,b in [('III ','3 '),('II ','2 '),('I ','1 ')]:
   if s.startswith(a): s=b+s[len(a):];break

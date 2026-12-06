@@ -1,5 +1,5 @@
 (async()=>{
- const p=app.plugins.plugins['scripture-scribe'];const start=performance.now();
+ const p=app.plugins.plugins['hyperbible'];const start=performance.now();
  const panel=await p.activatePanel();const panelMs=Math.round(performance.now()-start);
  if(panel.bibleMode)panel.exitBibleMode();
  panel.interlinearState='MT';const t=performance.now();

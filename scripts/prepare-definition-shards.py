@@ -1,6 +1,6 @@
 import pathlib,json,re
 root=pathlib.Path('runtime-data/definitions');root.mkdir(exist_ok=True)
-source=pathlib.Path(r'C:/ObsidianBrain/.obsidian/plugins/scripture-scribe')
+source=pathlib.Path(r'C:/ObsidianBrain/.obsidian/plugins/hyperbible')
 for filename,label in [('strongs-definitions.json','strongs'),('strongs-greek-lxx.json','lxx'),('lexicon-lsj.json','lsj')]:
  data=json.loads((source/filename).read_text('utf-8-sig'));shards={}
  for key,val in data.items():

@@ -1,5 +1,5 @@
 (async()=>{
- const id='scripture-scribe';
+ const id='hyperbible';
  app.plugins.plugins[id]?.tooltip.card?.hide(true);
  const samples=[];
  for(let i=0;i<3;i++){

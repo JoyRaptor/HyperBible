@@ -1,5 +1,5 @@
 import pathlib,json,re
-source=pathlib.Path(r'C:/ObsidianBrain/.obsidian/plugins/scripture-scribe');target=pathlib.Path('runtime-data/search-data');target.mkdir(exist_ok=True)
+source=pathlib.Path(r'C:/ObsidianBrain/.obsidian/plugins/hyperbible');target=pathlib.Path('runtime-data/search-data');target.mkdir(exist_ok=True)
 aliases=json.loads(pathlib.Path('review-sources/book-aliases.json').read_text('utf8'))
 def canonical(key):
  m=re.match(r'(.+) (\d+:\d+.*)$',key)

@@ -1,5 +1,5 @@
 (async()=>{
- const existing=app.plugins.plugins['scripture-scribe'].tooltip.card;
+ const existing=app.plugins.plugins['hyperbible'].tooltip.card;
  const before=document.querySelectorAll('.ss-verse-card-overlay').length;
  let complete;
  const card=new existing.constructor(()=>new Promise(resolve=>{complete=resolve}),()=> 'test.html','');

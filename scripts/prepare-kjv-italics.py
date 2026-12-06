@@ -27,7 +27,7 @@ assert '*but*' in out['1 John 2:23'] or '*[but]' in out['1 John 2:23'],out['1 Jo
 
 # Transfer emphasis onto the installed text, preserving its exact wording.
 import difflib
-installed=json.loads(pathlib.Path(r'C:/ObsidianBrain/.obsidian/plugins/scripture-scribe/kjv.json').read_text('utf-8-sig'))
+installed=json.loads(pathlib.Path(r'C:/ObsidianBrain/.obsidian/plugins/hyperbible/kjv.json').read_text('utf-8-sig'))
 def canon(s):
  return re.sub(r'^I ', '1 ', re.sub(r'^II ', '2 ', re.sub(r'^III ', '3 ',s))).replace('Revelation of John ','Revelation ')
 formatted={};skipped=[]

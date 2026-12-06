@@ -1592,7 +1592,7 @@ export class ScriptureReadingPanel extends ItemView {
     gearBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       (this.app as any).setting?.open?.();
-      (this.app as any).setting?.openTabById?.("scripture-scribe");
+      (this.app as any).setting?.openTabById?.("hyperbible");
     });
   }
 

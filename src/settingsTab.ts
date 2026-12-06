@@ -513,7 +513,7 @@ export class HyperbibleSettingTab extends PluginSettingTab {
     pill(row, "Discord", "#5865F2", BRAND_ICONS.discord, () => window.open("https://discord.com/users/joyraptor"));
     pill(row, "Twitter / X", "#000000", BRAND_ICONS.twitter, () => window.open("https://x.com/joyraptor"));
     pill(row, "YouTube", "#FF0000", BRAND_ICONS.youtube, () => window.open("https://youtube.com/@joyraptor"));
-    pill(row, "GitHub", "#24292f", "", () => window.open("https://github.com/JoyRaptor/Hyperbible"));
+    pill(row, "GitHub", "#24292f", "", () => window.open("https://github.com/JoyRaptor/HyperBible"));
 
     sec.createDiv({ cls: "ss-label", text: "GIVE · click to copy" });
     row = sec.createDiv({ cls: "ss-pills" });

@@ -46,7 +46,7 @@ with open(os.path.join(plugin, "INSTALL.txt"), "w", encoding="utf8") as f:
     f.write("Hyperbible - install\n"
             "1. Copy THIS folder (\"hyperbible\") into:  <your vault>/.obsidian/plugins/\n"
             "2. In Obsidian: Settings -> Community plugins -> turn off Restricted mode -> refresh -> enable Hyperbible.\n"
-            "Full guide: https://github.com/JoyRaptor/Hyperbible#-install-in-2-minutes\n"
+            "Full guide: https://github.com/JoyRaptor/HyperBible#-install-in-2-minutes\n"
             "Licenses: LICENSE (plugin code, MIT) and THIRD-PARTY-NOTICES.md (bundled Bible and lexicon data).\n")
 zipdir(stage, "hyperbible", os.path.join(repo, "dist", "hyperbible.zip"))
 

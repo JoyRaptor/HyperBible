@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://joyraptor.github.io/Hyperbible/"><img src="docs/images/readme-banner.png" alt="Hyperbible: Scripture, illuminated. A Bible study workbench for Obsidian, shown with a verse tooltip, an interlinear Greek panel and floating lexicon cards for λόγος, רֵאשִׁית and χάρις"></a>
+  <a href="https://joyraptor.github.io/HyperBible/"><img src="docs/images/readme-banner.png" alt="Hyperbible: Scripture, illuminated. A Bible study workbench for Obsidian, shown with a verse tooltip, an interlinear Greek panel and floating lexicon cards for λόγος, רֵאשִׁית and χάρις"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/JoyRaptor/Hyperbible/releases/latest"><img src="https://img.shields.io/github/v/release/JoyRaptor/Hyperbible?style=for-the-badge&label=release&color=ff3fd0&labelColor=0a0816" alt="Latest release"></a>
+  <a href="https://github.com/JoyRaptor/HyperBible/releases/latest"><img src="https://img.shields.io/github/v/release/JoyRaptor/HyperBible?style=for-the-badge&label=release&color=ff3fd0&labelColor=0a0816" alt="Latest release"></a>
   <a href="https://obsidian.md"><img src="https://img.shields.io/badge/Obsidian-plugin-9b6bff?style=for-the-badge&logo=obsidian&logoColor=white&labelColor=0a0816" alt="Obsidian plugin"></a>
   <img src="https://img.shields.io/badge/works-offline-7dff9c?style=for-the-badge&labelColor=0a0816" alt="Works offline">
-  <a href="https://github.com/JoyRaptor/Hyperbible/releases"><img src="https://img.shields.io/github/downloads/JoyRaptor/Hyperbible/total?style=for-the-badge&color=35e0ff&labelColor=0a0816" alt="Downloads"></a>
+  <a href="https://github.com/JoyRaptor/HyperBible/releases"><img src="https://img.shields.io/github/downloads/JoyRaptor/HyperBible/total?style=for-the-badge&color=35e0ff&labelColor=0a0816" alt="Downloads"></a>
 </p>
 
 <p align="center">
@@ -14,18 +14,18 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/JoyRaptor/Hyperbible/releases/latest/download/hyperbible.zip"><img src="docs/images/readme-button.png" width="440" alt="Download Hyperbible: one zip, everything included"></a>
+  <a href="https://github.com/JoyRaptor/HyperBible/releases/latest/download/hyperbible.zip"><img src="docs/images/readme-button.png" width="440" alt="Download Hyperbible: one zip, everything included"></a>
 </p>
 
 <p align="center">
   <b>Or get the full study vault</b>: Hyperbible and the Orchard Tree already installed, with the real studies, as seen on <a href="https://www.youtube.com/playlist?list=PLgxNk3D5DVOfHKKx-UaiHH4urLASes8Lu">JoyRaptor's Bible studies</a>.<br>
-  <a href="https://github.com/JoyRaptor/Hyperbible/releases/latest/download/Hyperbible-demo-vault.zip"><b>⬇ Download the study vault (84 MB)</b></a>
+  <a href="https://github.com/JoyRaptor/HyperBible/releases/latest/download/Hyperbible-demo-vault.zip"><b>⬇ Download the study vault (84 MB)</b></a>
 </p>
 
 <p align="center">
-  <a href="https://joyraptor.github.io/Hyperbible/"><b>Website</b></a> &nbsp;·&nbsp;
+  <a href="https://joyraptor.github.io/HyperBible/"><b>Website</b></a> &nbsp;·&nbsp;
   <a href="#-install-in-2-minutes"><b>Install in 2 minutes</b></a> &nbsp;·&nbsp;
-  <a href="https://github.com/JoyRaptor/Hyperbible/releases"><b>Releases</b></a>
+  <a href="https://github.com/JoyRaptor/HyperBible/releases"><b>Releases</b></a>
 </p>
 
 <br>
@@ -81,9 +81,9 @@ Bible software like Logos and e-Sword was built around a library, with a notes p
 
 > **No coding, no terminal.** The download already includes the Bible, Hebrew, Greek and lexicon data (77 MB zipped, about 210 MB installed).
 
-> **Just want to look around?** Download the **[demo vault](https://github.com/JoyRaptor/Hyperbible/releases/latest/download/Hyperbible-demo-vault.zip)**: real study notes with Hyperbible already installed. Unzip it, choose *Open folder as vault* in Obsidian, click *Trust author and enable plugins*, and follow the 5-minute tour in "Start Here".
+> **Just want to look around?** Download the **[demo vault](https://github.com/JoyRaptor/HyperBible/releases/latest/download/Hyperbible-demo-vault.zip)**: real study notes with Hyperbible already installed. Unzip it, choose *Open folder as vault* in Obsidian, click *Trust author and enable plugins*, and follow the 5-minute tour in "Start Here".
 
-1. **[Download `hyperbible.zip`](https://github.com/JoyRaptor/Hyperbible/releases/latest/download/hyperbible.zip)**
+1. **[Download `hyperbible.zip`](https://github.com/JoyRaptor/HyperBible/releases/latest/download/hyperbible.zip)**
 2. **Unzip it.** You get one folder named `hyperbible`.
 3. **Open your vault's plugins folder:** `<your vault>/.obsidian/plugins/`
    - `.obsidian` is hidden. To see it:
@@ -121,7 +121,7 @@ Hyperbible works offline once its data is installed. It has no account, no ads a
 
 | When | Service | Why |
 |---|---|---|
-| **Once, after installing from Obsidian's Community plugins** | [GitHub Releases](https://github.com/JoyRaptor/Hyperbible/releases) (this repository) | Obsidian installs only the plugin's code, so the Bible, Hebrew, Greek, lexicon and search data (`hyperbible.zip`, about 78 MB) is downloaded from this version's release. The zip install above already includes it, so nothing is downloaded. |
+| **Once, after installing from Obsidian's Community plugins** | [GitHub Releases](https://github.com/JoyRaptor/HyperBible/releases) (this repository) | Obsidian installs only the plugin's code, so the Bible, Hebrew, Greek, lexicon and search data (`hyperbible.zip`, about 78 MB) is downloaded from this version's release. The zip install above already includes it, so nothing is downloaded. |
 | **Once, the first time you search by meaning** | [Hugging Face](https://huggingface.co/Xenova/all-MiniLM-L6-v2) | The small language model (about 23 MB) that turns your search into a meaning. Until it's downloaded, meaning search falls back to keyword scoring. |
 | When you pick WEB, ASV, Young's, Darby or Douay-Rheims | [bible-api.com](https://bible-api.com) | Fetches the verse text in that translation (the reference is sent, nothing else). |
 | When you open a Greek or Hebrew word the offline data doesn't cover | [bolls.life](https://bolls.life), [jsDelivr](https://www.jsdelivr.com) (openscriptures/strongs) | Fallback lookups for interlinear text and Strong's entries. |
@@ -158,7 +158,7 @@ John 3:16[^ss1]                                                                 
 <summary><b>Build from source</b></summary>
 
 ```bash
-git clone https://github.com/JoyRaptor/Hyperbible.git
+git clone https://github.com/JoyRaptor/HyperBible.git
 cd Hyperbible
 npm install
 npm run build   # produces main.js
@@ -167,7 +167,7 @@ npm test
 
 To check which addresses a note links, without Obsidian: `node scripts/check-addresses.mjs "note.md"`.
 
-Copy `main.js`, `manifest.json`, `styles.css` and the data files into `<vault>/.obsidian/plugins/hyperbible/`. Most people should use the [release zip](https://github.com/JoyRaptor/Hyperbible/releases/latest) instead, because it bundles the data. [DATA-SOURCES.md](DATA-SOURCES.md) says where each dataset comes from.
+Copy `main.js`, `manifest.json`, `styles.css` and the data files into `<vault>/.obsidian/plugins/hyperbible/`. Most people should use the [release zip](https://github.com/JoyRaptor/HyperBible/releases/latest) instead, because it bundles the data. [DATA-SOURCES.md](DATA-SOURCES.md) says where each dataset comes from.
 
 The website lives in [`docs/`](docs/) and is served by GitHub Pages. The README images are rendered from [`docs/brand/readme-art.html`](docs/brand/readme-art.html) by [`scripts/render-readme-art.sh`](scripts/render-readme-art.sh).
 </details>

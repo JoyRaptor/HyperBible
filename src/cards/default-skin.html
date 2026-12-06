@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Violet &amp; Gold — built-in ScriptureScribe card skin</title>
+<title>Violet &amp; Gold — built-in Hyperbible card skin</title>
 <!-- Timing contract (milliseconds). The engine switches data-state from "in"
      to "hold" after ss-in-ms, and from "out" to "idle" after ss-out-ms. -->
 <meta name="ss-in-ms"   content="1500">
@@ -137,7 +137,7 @@
   html[data-state="in"] .quote, html[data-state="hold"] .quote { opacity: .07; transition: opacity 1.6s ease .5s; }
 
   [data-ss="text-box"] {
-    position: relative; width: min(78vw, 1280px); height: 44vh;
+    position: relative; margin: 0 auto; width: min(78vw, 1280px); height: 44vh;
     display: flex; align-items: center; justify-content: center;
   }
   [data-ss="text"] {
@@ -159,7 +159,8 @@
   }
 
   .ref {
-    margin-top: 3.4vh; font: 600 clamp(14px, 2.6vh, 30px)/1 Cinzel, Georgia, serif;
+    margin-top: 3.4vh; font: 600 clamp(11px, min(2.6vh, 3.8vw), 30px)/1 Cinzel, Georgia, serif;
+    max-width: 94vw; margin-left: auto; margin-right: auto; overflow-wrap: anywhere;
     letter-spacing: .85em; text-transform: uppercase; padding-left: .85em; /* optically re-centre tracked caps */
     background: linear-gradient(100deg, var(--acc-l) 0%, var(--acc-l) 38%, #ffffff 50%, var(--acc-l) 62%, var(--acc-l) 100%);
     background-size: 260% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;

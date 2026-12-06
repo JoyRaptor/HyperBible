@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://joyraptor.github.io/ScriptureScribe/"><img src="docs/images/readme-banner.png" alt="ScriptureScribe: Scripture, illuminated. A Bible study workbench for Obsidian, shown with a verse tooltip, an interlinear Greek panel and floating lexicon cards for λόγος, רֵאשִׁית and χάρις"></a>
+  <a href="https://joyraptor.github.io/Hyperbible/"><img src="docs/images/readme-banner.png" alt="Hyperbible: Scripture, illuminated. A Bible study workbench for Obsidian, shown with a verse tooltip, an interlinear Greek panel and floating lexicon cards for λόγος, רֵאשִׁית and χάρις"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/JoyRaptor/ScriptureScribe/releases/latest"><img src="https://img.shields.io/github/v/release/JoyRaptor/ScriptureScribe?style=for-the-badge&label=release&color=ff3fd0&labelColor=0a0816" alt="Latest release"></a>
+  <a href="https://github.com/JoyRaptor/Hyperbible/releases/latest"><img src="https://img.shields.io/github/v/release/JoyRaptor/Hyperbible?style=for-the-badge&label=release&color=ff3fd0&labelColor=0a0816" alt="Latest release"></a>
   <a href="https://obsidian.md"><img src="https://img.shields.io/badge/Obsidian-plugin-9b6bff?style=for-the-badge&logo=obsidian&logoColor=white&labelColor=0a0816" alt="Obsidian plugin"></a>
   <img src="https://img.shields.io/badge/works-offline-7dff9c?style=for-the-badge&labelColor=0a0816" alt="Works offline">
-  <a href="https://github.com/JoyRaptor/ScriptureScribe/releases"><img src="https://img.shields.io/github/downloads/JoyRaptor/ScriptureScribe/total?style=for-the-badge&color=35e0ff&labelColor=0a0816" alt="Downloads"></a>
+  <a href="https://github.com/JoyRaptor/Hyperbible/releases"><img src="https://img.shields.io/github/downloads/JoyRaptor/Hyperbible/total?style=for-the-badge&color=35e0ff&labelColor=0a0816" alt="Downloads"></a>
 </p>
 
 <p align="center">
@@ -14,27 +14,27 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/JoyRaptor/ScriptureScribe/releases/latest/download/scripture-scribe.zip"><img src="docs/images/readme-button.png" width="440" alt="Download ScriptureScribe: one zip, everything included"></a>
+  <a href="https://github.com/JoyRaptor/Hyperbible/releases/latest/download/scripture-scribe.zip"><img src="docs/images/readme-button.png" width="440" alt="Download Hyperbible: one zip, everything included"></a>
 </p>
 
 <p align="center">
-  <b>Or get the full study vault</b>: ScriptureScribe and the Orchard Tree already installed, with the real studies, as seen on <a href="https://www.youtube.com/playlist?list=PLgxNk3D5DVOfHKKx-UaiHH4urLASes8Lu">JoyRaptor's Bible studies</a>.<br>
-  <a href="https://github.com/JoyRaptor/ScriptureScribe/releases/latest/download/ScriptureScribe-demo-vault.zip"><b>⬇ Download the study vault (84 MB)</b></a>
+  <b>Or get the full study vault</b>: Hyperbible and the Orchard Tree already installed, with the real studies, as seen on <a href="https://www.youtube.com/playlist?list=PLgxNk3D5DVOfHKKx-UaiHH4urLASes8Lu">JoyRaptor's Bible studies</a>.<br>
+  <a href="https://github.com/JoyRaptor/Hyperbible/releases/latest/download/ScriptureScribe-demo-vault.zip"><b>⬇ Download the study vault (84 MB)</b></a>
 </p>
 
 <p align="center">
-  <a href="https://joyraptor.github.io/ScriptureScribe/"><b>Website</b></a> &nbsp;·&nbsp;
+  <a href="https://joyraptor.github.io/Hyperbible/"><b>Website</b></a> &nbsp;·&nbsp;
   <a href="#-install-in-2-minutes"><b>Install in 2 minutes</b></a> &nbsp;·&nbsp;
-  <a href="https://github.com/JoyRaptor/ScriptureScribe/releases"><b>Releases</b></a>
+  <a href="https://github.com/JoyRaptor/Hyperbible/releases"><b>Releases</b></a>
 </p>
 
 <br>
 
 ## ✦ A second brain for your Bible
 
-Bible software like Logos and e-Sword was built around a library, with a notes pane added on. ScriptureScribe starts from **your notes**: everything you write becomes part of how you read Scripture.
+Bible software like Logos and e-Sword was built around a library, with a notes pane added on. Hyperbible starts from **your notes**: everything you write becomes part of how you read Scripture.
 
-| | Traditional Bible software | ScriptureScribe |
+| | Traditional Bible software | Hyperbible |
 |---|---|---|
 | **Your notes** | Live inside the app's own database | Plain Markdown files you own, in Obsidian |
 | **Connecting a note to a verse** | Attach it by hand | Just write `Rom 6:1`. It's connected, and so is `v4` on the next line |
@@ -81,9 +81,9 @@ Bible software like Logos and e-Sword was built around a library, with a notes p
 
 > **No coding, no terminal.** The download already includes the Bible, Hebrew, Greek and lexicon data (77 MB zipped, about 210 MB installed).
 
-> **Just want to look around?** Download the **[demo vault](https://github.com/JoyRaptor/ScriptureScribe/releases/latest/download/ScriptureScribe-demo-vault.zip)**: real study notes with ScriptureScribe already installed. Unzip it, choose *Open folder as vault* in Obsidian, click *Trust author and enable plugins*, and follow the 5-minute tour in "Start Here".
+> **Just want to look around?** Download the **[demo vault](https://github.com/JoyRaptor/Hyperbible/releases/latest/download/ScriptureScribe-demo-vault.zip)**: real study notes with Hyperbible already installed. Unzip it, choose *Open folder as vault* in Obsidian, click *Trust author and enable plugins*, and follow the 5-minute tour in "Start Here".
 
-1. **[Download `scripture-scribe.zip`](https://github.com/JoyRaptor/ScriptureScribe/releases/latest/download/scripture-scribe.zip)**
+1. **[Download `scripture-scribe.zip`](https://github.com/JoyRaptor/Hyperbible/releases/latest/download/scripture-scribe.zip)**
 2. **Unzip it.** You get one folder named `scripture-scribe`.
 3. **Open your vault's plugins folder:** `<your vault>/.obsidian/plugins/`
    - `.obsidian` is hidden. To see it:
@@ -93,10 +93,10 @@ Bible software like Logos and e-Sword was built around a library, with a notes p
    - If there's no `plugins` folder, create one.
 4. **Move the `scripture-scribe` folder into `plugins`.**
    You should end up with `.obsidian/plugins/scripture-scribe/main.js`.
-5. In Obsidian open **Settings → Community plugins**, turn off **Restricted mode**, click the refresh icon, and switch **ScriptureScribe** on.
+5. In Obsidian open **Settings → Community plugins**, turn off **Restricted mode**, click the refresh icon, and switch **Hyperbible** on.
 6. Type `John 3:16` in a note and hover it. 🎉
 
-**Opening the panels:** press `Ctrl/Cmd + P` and run **ScriptureScribe: Open Reading Panel**, **Toggle Card Mode** or **Search Strong's number**.
+**Opening the panels:** press `Ctrl/Cmd + P` and run **Hyperbible: Open Reading Panel**, **Toggle Card Mode** or **Search Strong's number**.
 
 <details>
 <summary><b>Updating</b></summary>
@@ -117,11 +117,11 @@ Download the new zip and replace the `scripture-scribe` folder. Your settings ar
 
 ## 🌐 Network use
 
-ScriptureScribe works offline once its data is installed. It has no account, no ads and no telemetry, and it never sends your notes anywhere. It goes online only for the following:
+Hyperbible works offline once its data is installed. It has no account, no ads and no telemetry, and it never sends your notes anywhere. It goes online only for the following:
 
 | When | Service | Why |
 |---|---|---|
-| **Once, after installing from Obsidian's Community plugins** | [GitHub Releases](https://github.com/JoyRaptor/ScriptureScribe/releases) (this repository) | Obsidian installs only the plugin's code, so the Bible, Hebrew, Greek, lexicon and search data (`scripture-scribe.zip`, about 78 MB) is downloaded from this version's release. The zip install above already includes it, so nothing is downloaded. |
+| **Once, after installing from Obsidian's Community plugins** | [GitHub Releases](https://github.com/JoyRaptor/Hyperbible/releases) (this repository) | Obsidian installs only the plugin's code, so the Bible, Hebrew, Greek, lexicon and search data (`scripture-scribe.zip`, about 78 MB) is downloaded from this version's release. The zip install above already includes it, so nothing is downloaded. |
 | **Once, the first time you search by meaning** | [Hugging Face](https://huggingface.co/Xenova/all-MiniLM-L6-v2) | The small language model (about 23 MB) that turns your search into a meaning. Until it's downloaded, meaning search falls back to keyword scoring. |
 | When you pick WEB, ASV, Young's, Darby or Douay-Rheims | [bible-api.com](https://bible-api.com) | Fetches the verse text in that translation (the reference is sent, nothing else). |
 | When you open a Greek or Hebrew word the offline data doesn't cover | [bolls.life](https://bolls.life), [jsDelivr](https://www.jsdelivr.com) (openscriptures/strongs) | Fallback lookups for interlinear text and Strong's entries. |
@@ -158,8 +158,8 @@ John 3:16[^ss1]                                                                 
 <summary><b>Build from source</b></summary>
 
 ```bash
-git clone https://github.com/JoyRaptor/ScriptureScribe.git
-cd ScriptureScribe
+git clone https://github.com/JoyRaptor/Hyperbible.git
+cd Hyperbible
 npm install
 npm run build   # produces main.js
 npm test
@@ -167,7 +167,7 @@ npm test
 
 To check which addresses a note links, without Obsidian: `node scripts/check-addresses.mjs "note.md"`.
 
-Copy `main.js`, `manifest.json`, `styles.css` and the data files into `<vault>/.obsidian/plugins/scripture-scribe/`. Most people should use the [release zip](https://github.com/JoyRaptor/ScriptureScribe/releases/latest) instead, because it bundles the data. [DATA-SOURCES.md](DATA-SOURCES.md) says where each dataset comes from.
+Copy `main.js`, `manifest.json`, `styles.css` and the data files into `<vault>/.obsidian/plugins/scripture-scribe/`. Most people should use the [release zip](https://github.com/JoyRaptor/Hyperbible/releases/latest) instead, because it bundles the data. [DATA-SOURCES.md](DATA-SOURCES.md) says where each dataset comes from.
 
 The website lives in [`docs/`](docs/) and is served by GitHub Pages. The README images are rendered from [`docs/brand/readme-art.html`](docs/brand/readme-art.html) by [`scripts/render-readme-art.sh`](scripts/render-readme-art.sh).
 </details>
@@ -176,8 +176,8 @@ The website lives in [`docs/`](docs/) and is served by GitHub Pages. The README 
 
 Data created by [STEPBible.org](https://www.stepbible.org) based on work at Tyndale House Cambridge (CC BY 4.0): Hebrew and Greek interlinear, Strong's, LSJ and morphology. Cross-references from [OpenBible.info](https://www.openbible.info/labs/cross-references/) (CC BY). Septuagint from [LXX-Swete-1930](https://github.com/eliranwong/LXX-Swete-1930) (GPL-3.0). KJV and R. H. Charles' 1 Enoch are public domain. Each dataset's license and the changes made are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), with provenance in [DATA-SOURCES.md](DATA-SOURCES.md).
 
-ScriptureScribe is an independent project and isn't affiliated with Obsidian.
+Hyperbible is an independent project and isn't affiliated with Obsidian.
 
 ## License
 
-The ScriptureScribe code is [MIT](LICENSE). Bundled data files keep their own licenses: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+The Hyperbible code is [MIT](LICENSE). Bundled data files keep their own licenses: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

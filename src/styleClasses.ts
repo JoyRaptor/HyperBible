@@ -27,7 +27,7 @@ function resets(shorthand: string, prop: string): boolean {
 export function fixStyle(el: Target, cls: string): void {
   if (!el) return;
   const def = FIXED_STYLES[cls];
-  if (!def) throw new Error(`ScriptureScribe: unknown style class ${cls}`);
+  if (!def) throw new Error(`Hyperbible: unknown style class ${cls}`);
   const prop = def[0];
   let map = applied.get(el);
   if (!map) applied.set(el, map = new Map());

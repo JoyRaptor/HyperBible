@@ -23,3 +23,30 @@ export function makeKeyboardClickable(el: HTMLElement, activate: () => void = ()
     activate();
   });
 }
+
+/**
+ * Long-press: `handler` runs after the pointer is held still for `ms`. Moving more than a few pixels
+ * cancels it, so swipes (verse to verse) and scrolling are unaffected. The click that follows a
+ * long-press is swallowed, and any text the press selected is cleared.
+ */
+export function onLongPress(el: HTMLElement, handler: () => void, ms = 550): void {
+  let timer: number | null = null;
+  let startX = 0, startY = 0, fired = false;
+  const cancel = () => { if (timer !== null) { window.clearTimeout(timer); timer = null; } };
+  el.addEventListener("pointerdown", (e: PointerEvent) => {
+    if (e.button !== 0) return;
+    fired = false; startX = e.clientX; startY = e.clientY;
+    cancel();
+    timer = window.setTimeout(() => {
+      timer = null; fired = true;
+      window.getSelection()?.removeAllRanges();
+      handler();
+    }, ms);
+  });
+  el.addEventListener("pointermove", (e: PointerEvent) => {
+    if (timer !== null && Math.hypot(e.clientX - startX, e.clientY - startY) > 8) cancel();
+  });
+  for (const type of ["pointerup", "pointercancel", "pointerleave"]) el.addEventListener(type, cancel);
+  el.addEventListener("click", (e) => { if (fired) { fired = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  el.addEventListener("contextmenu", (e) => { if (fired) e.preventDefault(); });
+}

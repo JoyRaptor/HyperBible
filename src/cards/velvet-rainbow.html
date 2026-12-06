@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<!-- ss-starter v5 — the plugin refreshes this file on updates. Delete this line, or save a copy under a new name, to keep your own edits. -->
+<!-- ss-starter v6 — the plugin refreshes this file on updates. Delete this line, or save a copy under a new name, to keep your own edits. -->
 <head>
 <meta charset="utf-8">
 <title>Velvet Rainbow — highlighter card in the Royal Velvet theme colours</title>
@@ -73,7 +73,7 @@
   @keyframes float { from { transform: translateY(-.7vh); } to { transform: translateY(.7vh); } }
 
   .card {
-    position: relative; box-sizing: border-box; padding: 5.2vh 4.4vw 4.4vh;
+    position: relative; box-sizing: border-box; padding: 5.2vh 4.4vw 4.4vh; max-width: 96vw;
     border-radius: 2.4vmin; text-align: center;
     background: linear-gradient(160deg, hsla(235,15%,17%,.95), hsla(235,17%,12%,.97));
     box-shadow: 0 4vh 12vh rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.07);
@@ -92,8 +92,8 @@
   }
 
   .ref {
-    font: 700 clamp(14px, 2.7vh, 32px)/1 Inter, system-ui, sans-serif;
-    letter-spacing: .8em; padding-left: .8em; text-transform: uppercase;
+    font: 700 clamp(11px, min(2.7vh, 3.8vw), 32px)/1 Inter, system-ui, sans-serif;
+    letter-spacing: .8em; padding-left: .8em; text-transform: uppercase; overflow-wrap: anywhere;
     color: hsl(calc(10 + var(--drift)) 100% 76%);
     opacity: 0; transform: translateY(-1.6vh);
     transition: opacity .3s ease, transform .3s ease, letter-spacing .3s ease;
@@ -110,7 +110,7 @@
   html[data-state="in"] .rule, html[data-state="hold"] .rule { width: 18vw; transition: width 1s var(--ease) .55s; }
   @keyframes slide { to { background-position: 200% 0; } }
 
-  [data-ss="text-box"] { width: min(72vw, 1180px); height: 42vh; display: flex; align-items: center; justify-content: center; }
+  [data-ss="text-box"] { margin: 0 auto; max-width: 100%; width: min(72vw, 1180px); height: 42vh; display: flex; align-items: center; justify-content: center; }
   [data-ss="text"] {
     width: 100%; font-family: Lora, Georgia, serif; font-weight: 600; line-height: 1.62;
     color: var(--ink); text-wrap: balance; transition: opacity .3s ease;

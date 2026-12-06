@@ -187,7 +187,7 @@ async function saveCache(): Promise<void> {
     files[path] = { ...stat, contexts, entries };
   }
   try { await cacheVault.adapter.write(cachePath, JSON.stringify({version: 5, files})); }
-  catch (error) { console.warn("ScriptureScribe: could not persist vault index", error); }
+  catch (error) { console.warn("Hyperbible: could not persist vault index", error); }
 }
 function scheduleCacheSave(): void {
   if (!cacheVault) return;
@@ -386,7 +386,7 @@ export async function buildVaultIndex(
   for (const cb of cbs) cb();
 
   console.debug(
-    `ScriptureScribe: vault index ready — ${_index.size} unique verses` +
+    `Hyperbible: vault index ready — ${_index.size} unique verses` +
     ` cited across ${total} notes`
   );
   return _index;

@@ -22,7 +22,7 @@ export function ensureData(file: string, setter: (data: any) => void): Promise<v
     if (current === generation) setter(JSON.parse(raw));
   }).catch((error: unknown) => {
     pending.delete(file);
-    console.warn(`ScriptureScribe: could not load ${file}`, error);
+    console.warn(`Hyperbible: could not load ${file}`, error);
   });
   pending.set(file, task);
   return task;

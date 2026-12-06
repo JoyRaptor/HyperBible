@@ -45,7 +45,16 @@ const bookPattern = [...names.keys()].sort((a, b) => b.length - a.length)
   .map(n => escapeRE(n).replace(/\s+/g, "[ \\t]+")).join("|");
 const primaryRE = new RegExp(`\\b(${bookPattern})\\.?([ \\t]*)${address}`, "gi");
 const continuationRE = new RegExp(`^[ \\t]*;[ \\t]*${address}`, "i");
-const markerRE = new RegExp(`\\b(?:vv?\\.?|ver\\.?|verses?)[ \\t]*(\\d{1,3})(?:[abc]|ff?)?(?:[ \\t]*${DASH}[ \\t]*(\\d{1,3})(?:[abc]|ff?)?)?(?!\\w)`, "g");
+const MARKER = `(?:vv?\\.?|ver\\.?|verses?)[ \\t]*(\\d{1,3})(?:[abc]|ff?)?(?:[ \\t]*${DASH}[ \\t]*(\\d{1,3})(?:[abc]|ff?)?)?(?!\\w)`;
+// "v4", "V4", "vv. 4-5", "Verse 4": case never matters.
+const markerRE = new RegExp(`\\b${MARKER}`, "gi");
+// A line that opens with a verse marker ("V5", "- v6 the witnesses", "> vv. 7-8") carries the reference
+// above it across blank lines: "1 Pet 1:1 v2" ⏎⏎ "V5" ⏎⏎ "v6" all stay in 1 Peter 1.
+const MARKER_LINE = new RegExp(`^[ \\t]*(?:>[ \\t]*)*(?:(?:[-*+]|\\d+[.)])[ \\t]+)?${MARKER}`, "i");
+/** Whether a line opens with a verse marker, which lets it continue the reference run above a blank line. */
+export function startsWithVerseMarker(line: string): boolean {
+  return MARKER_LINE.test(line);
+}
 
 // A blank line ends a reference run, except the one between a colon-ended lead-in and the list it
 // introduces: "…that chapter's curse-list is moral law:" ⏎⏎ "- images v15" keeps v15 in that chapter.
@@ -53,7 +62,11 @@ const LIST_ITEM = "[ \\t]*(?:[-*+]|\\d+[.)])[ \\t]";
 const LIST_AFTER_COLON = new RegExp(`^[^\\n]*:[ \\t]*\\r?\\n[ \\t]*\\r?\\n(?:${LIST_ITEM}[^\\n]*\\r?\\n)*${LIST_ITEM}[^\\n]*$`);
 /** Whether a run of reference lines continues across the blank line between `above` and `below`. */
 export function continuesAcrossBlank(above: string, below: string): boolean {
-  return /:[ \t]*$/.test(above) && new RegExp(`^${LIST_ITEM}`).test(below);
+  return startsWithVerseMarker(below) || (/:[ \t]*$/.test(above) && new RegExp(`^${LIST_ITEM}`).test(below));
+}
+/** Whether every paragraph after the first in `gap` (from a reference up to a marker) opens with a verse marker. */
+function markerParagraphs(gap: string, marker: string): boolean {
+  return (gap + marker).split(/\r?\n[ \t]*\r?\n(?:[ \t]*\r?\n)*/).slice(1).every(startsWithVerseMarker);
 }
 
 /** Preserve offsets and line boundaries while excluding non-prose Markdown. */
@@ -140,7 +153,7 @@ export function parseScriptureRefs(text: string, translation = "KJV"): Scripture
     const gap = scan.slice(anchor.end, m.index);
     const anchorLine = scan.slice(scan.lastIndexOf("\n", anchor.start) + 1, anchor.start);
     if (/(?:^|\n)[ \t]*#{1,6}[ \t]/.test(gap) || (/\n/.test(gap) && /^\s*#{1,6}\s/.test(anchorLine))) continue;
-    if (/\n[ \t]*\r?\n/.test(gap) && !LIST_AFTER_COLON.test(gap)) continue;
+    if (/\n[ \t]*\r?\n/.test(gap) && !LIST_AFTER_COLON.test(gap) && !markerParagraphs(gap, m[0])) continue;
     const ref: ScriptureRef = { book: anchor.book, chapter: anchor.chapterEnd ?? anchor.chapter,
       verseStart: Number(m[1]), verseEnd: m[2] ? Number(m[2]) : undefined,
       raw: m[0], start: m.index, end: markerRE.lastIndex };

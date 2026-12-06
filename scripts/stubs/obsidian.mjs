@@ -11,3 +11,4 @@ export class PluginSettingTab {}
 export class ItemView {}
 export class Setting {}
 export const requestUrl = async () => { throw new Error("no network in golden tests"); };
+export class MarkdownView {}

@@ -36500,7 +36500,9 @@ for (const [code, book] of Object.entries({
 var bookPattern = [...names.keys()].sort((a, b) => b.length - a.length).map((n) => escapeRE(n).replace(/\s+/g, "[ \\t]+")).join("|");
 var primaryRE = new RegExp(`\\b(${bookPattern})\\.?([ \\t]*)${address}`, "gi");
 var continuationRE = new RegExp(`^[ \\t]*;[ \\t]*${address}`, "i");
-var markerRE = new RegExp(`\\b(?:vv?\\.?|ver\\.?|verses?)[ \\t]*(\\d{1,3})(?:[abc]|ff?)?(?:[ \\t]*${DASH}[ \\t]*(\\d{1,3})(?:[abc]|ff?)?)?(?!\\w)`, "g");
+var MARKER = `(?:vv?\\.?|ver\\.?|verses?)[ \\t]*(\\d{1,3})(?:[abc]|ff?)?(?:[ \\t]*${DASH}[ \\t]*(\\d{1,3})(?:[abc]|ff?)?)?(?!\\w)`;
+var markerRE = new RegExp(`\\b${MARKER}`, "gi");
+var MARKER_LINE = new RegExp(`^[ \\t]*(?:>[ \\t]*)*(?:(?:[-*+]|\\d+[.)])[ \\t]+)?${MARKER}`, "i");
 var LIST_ITEM = "[ \\t]*(?:[-*+]|\\d+[.)])[ \\t]";
 var LIST_AFTER_COLON = new RegExp(`^[^\\n]*:[ \\t]*\\r?\\n[ \\t]*\\r?\\n(?:${LIST_ITEM}[^\\n]*\\r?\\n)*${LIST_ITEM}[^\\n]*$`);
 function verseCount(book, chapter) {
@@ -36554,7 +36556,7 @@ function ensureData(file, setter) {
       setter(JSON.parse(raw));
   }).catch((error) => {
     pending.delete(file);
-    console.warn(`ScriptureScribe: could not load ${file}`, error);
+    console.warn(`Hyperbible: could not load ${file}`, error);
   });
   pending.set(file, task);
   return task;
@@ -36722,7 +36724,7 @@ function ensureVectorsDecoded() {
     out[i2] = lut[f16[i2]];
   verseVectors = out;
   verseVectorsF16 = null;
-  console.debug(`ScriptureScribe: decoded ${out.length / dims} verse vectors (${dims}d float16\u2192f32)`);
+  console.debug(`Hyperbible: decoded ${out.length / dims} verse vectors (${dims}d float16\u2192f32)`);
 }
 async function loadVerseVectors(app, pluginDir) {
   if (verseVectors || verseVectorsF16)
@@ -36730,7 +36732,7 @@ async function loadVerseVectors(app, pluginDir) {
   try {
     const binPath = `${pluginDir}/verse-vectors.bin`;
     if (!await app.vault.adapter.exists(binPath)) {
-      console.warn("ScriptureScribe: verse-vectors.bin not found \u2014 semantic search falls back to TF-IDF.");
+      console.warn("Hyperbible: verse-vectors.bin not found \u2014 semantic search falls back to TF-IDF.");
       return;
     }
     const buf = await app.vault.adapter.readBinary(binPath);
@@ -36742,9 +36744,9 @@ async function loadVerseVectors(app, pluginDir) {
     verseRefs = rawRefs.map(normalizeVerseRef);
     const vectorStart = 12 + refsLen;
     verseVectorsF16 = new Uint16Array(buf.slice(vectorStart));
-    console.debug(`ScriptureScribe: loaded ${verseCount2} verse vector refs (${dims}d, decode deferred)`);
+    console.debug(`Hyperbible: loaded ${verseCount2} verse vector refs (${dims}d, decode deferred)`);
   } catch (e) {
-    console.warn("ScriptureScribe: verse vector load failed", e);
+    console.warn("Hyperbible: verse vector load failed", e);
   }
 }
 async function vectorSearch(query, topK) {
@@ -36774,7 +36776,7 @@ async function vectorSearch(query, topK) {
       source: "Vector"
     }));
   } catch (e) {
-    console.warn("ScriptureScribe: vector search error", e);
+    console.warn("Hyperbible: vector search error", e);
     return null;
   }
 }
@@ -36794,7 +36796,7 @@ async function trySmartConnectionsPipeline(app) {
     ).toLowerCase();
     if (!modelId.includes("minilm-l6")) {
       console.debug(
-        `ScriptureScribe: Smart Connections model "${modelId || "unknown"}" is not all-MiniLM-L6-v2 \u2014 bridge skipped so cosine scores stay valid.`
+        `Hyperbible: Smart Connections model "${modelId || "unknown"}" is not all-MiniLM-L6-v2 \u2014 bridge skipped so cosine scores stay valid.`
       );
       return false;
     }
@@ -36804,7 +36806,7 @@ async function trySmartConnectionsPipeline(app) {
       return false;
     if ((verseVectors || verseVectorsF16) && testArr.length !== dims) {
       console.debug(
-        `ScriptureScribe: Smart Connections model (${testArr.length}d) \u2260 verse-vectors.bin (${dims}d). Cosine search disabled; TF-IDF active.`
+        `Hyperbible: Smart Connections model (${testArr.length}d) \u2260 verse-vectors.bin (${dims}d). Cosine search disabled; TF-IDF active.`
       );
       verseVectors = null;
       verseVectorsF16 = null;
@@ -36814,10 +36816,10 @@ async function trySmartConnectionsPipeline(app) {
       return v instanceof Float32Array ? v : new Float32Array(v);
     };
     pipelineSource = "smart-connections";
-    console.debug("ScriptureScribe: using Smart Connections embedding model for semantic search");
+    console.debug("Hyperbible: using Smart Connections embedding model for semantic search");
     return true;
   } catch (e) {
-    console.debug("ScriptureScribe: Smart Connections bridge failed \u2014", e.message);
+    console.debug("Hyperbible: Smart Connections bridge failed \u2014", e.message);
     return false;
   }
 }
@@ -36835,11 +36837,11 @@ async function tryXenovaPipeline() {
       return out.data;
     };
     pipelineSource = "xenova";
-    console.debug("ScriptureScribe: Xenova/transformers embedding model loaded");
+    console.debug("Hyperbible: Xenova/transformers embedding model loaded");
     return true;
   } catch (e) {
     console.debug(
-      "ScriptureScribe: Xenova/transformers unavailable (V4-patch) \u2014",
+      "Hyperbible: Xenova/transformers unavailable (V4-patch) \u2014",
       e.message
     );
     return false;
@@ -36856,7 +36858,7 @@ async function loadEmbeddingPipeline(app) {
   if (await tryXenovaPipeline())
     return;
   pipelineSource = "none";
-  console.debug("ScriptureScribe: no embedding runtime available \u2014 TF-IDF active for concept search.");
+  console.debug("Hyperbible: no embedding runtime available \u2014 TF-IDF active for concept search.");
 }
 function setVerseRefs(refs) {
   if ((!verseRefs || verseRefs.length === 0) && refs.length > 0)
@@ -38262,7 +38264,7 @@ async function fetchInterlinear(ref, language, version = "KJV", isFallback = fal
   const lang = isOT && !isLXX ? "hebrew" : "greek";
   const cacheKey2 = `${refToString(ref)}|${language}|${version}`;
   if (INTERLINEAR_CACHE.has(cacheKey2)) {
-    console.debug(`ScriptureScribe interlinear: cache hit for "${cacheKey2}"`);
+    console.debug(`Hyperbible interlinear: cache hit for "${cacheKey2}"`);
     return INTERLINEAR_CACHE.get(cacheKey2);
   }
   const useLXX = isOT && isLXX;
@@ -38271,9 +38273,9 @@ async function fetchInterlinear(ref, language, version = "KJV", isFallback = fal
   let lookupRef = ref;
   if (useLXX) {
     lookupRef = mapToSwete(ref);
-    console.debug(`ScriptureScribe: LXX Mapping ${refToString(ref)} -> ${refToString(lookupRef)}`);
+    console.debug(`Hyperbible: LXX Mapping ${refToString(ref)} -> ${refToString(lookupRef)}`);
   }
-  console.debug(`ScriptureScribe interlinear: lang=${lang} isLXX=${isLXX} hasData=${hasData} ref="${refToString(lookupRef)}"`);
+  console.debug(`Hyperbible interlinear: lang=${lang} isLXX=${isLXX} hasData=${hasData} ref="${refToString(lookupRef)}"`);
   if (hasData) {
     const words = lookupOffline(lookupRef, store, lang);
     if (words.length > 0 && words[0].original !== "\u2014") {
@@ -38306,7 +38308,7 @@ async function fetchInterlinear(ref, language, version = "KJV", isFallback = fal
       return allWords;
     }
   } catch (e) {
-    console.warn("ScriptureScribe: online interlinear fetch failed", e);
+    console.warn("Hyperbible: online interlinear fetch failed", e);
   }
   let fallback = getSampleInterlinear(ref, lang);
   const hasRealData = fallback.length > 0 && fallback[0].original !== "\u2014";
@@ -38331,7 +38333,7 @@ function lookupOffline(ref, store, lang) {
     const compact = store[key];
     if (!compact) {
       const sample = Object.keys(store).slice(0, 10).join(", ");
-      console.debug(`ScriptureScribe interlinear miss for "${key}". Store has ${Object.keys(store).length} entries. Sample keys: ${sample}`);
+      console.debug(`Hyperbible interlinear miss for "${key}". Store has ${Object.keys(store).length} entries. Sample keys: ${sample}`);
     }
     if (compact)
       for (const w of compact)
@@ -38408,7 +38410,7 @@ function parseBollsResponse(raw, lang) {
       }
     }
   } catch (e) {
-    console.warn("ScriptureScribe: bolls.life parse error", e);
+    console.warn("Hyperbible: bolls.life parse error", e);
   }
   return words;
 }
@@ -38438,6 +38440,7 @@ async function fetchStrongsDefinition(strongsNum) {
       transliteration: lxxEntry.t,
       phonetic: "",
       definition: lsj ? lsj : lxxEntry.g + (lxxEntry.d ? "\n\n" + lxxEntry.d : ""),
+      biblical: lsj ? lxxEntry.d || lxxEntry.g : void 0,
       language: lang
     };
     if (STRONGS_CACHE.size >= 256)
@@ -38454,6 +38457,7 @@ async function fetchStrongsDefinition(strongsNum) {
       transliteration: localEntry.t,
       phonetic: localEntry.g ?? "",
       definition: lsj ? lsj : localEntry.d ?? "Definition unavailable.",
+      biblical: lsj ? localEntry.d || localEntry.g : void 0,
       language: lang
     };
     if (STRONGS_CACHE.size >= 256)
@@ -38484,7 +38488,7 @@ async function fetchStrongsDefinition(strongsNum) {
       return def;
     }
   } catch (e) {
-    console.warn(`ScriptureScribe: openscriptures CDN failed for ${strongsNum}`, e);
+    console.warn(`Hyperbible: openscriptures CDN failed for ${strongsNum}`, e);
   }
   try {
     const res = await fetchWithTimeout(`https://bolls.life/strongs/${strongsNum}/`, 4e3);
@@ -38504,7 +38508,7 @@ async function fetchStrongsDefinition(strongsNum) {
       return def;
     }
   } catch (e) {
-    console.warn(`ScriptureScribe: bolls.life strongs failed for ${strongsNum}`, e);
+    console.warn(`Hyperbible: bolls.life strongs failed for ${strongsNum}`, e);
   }
   return null;
 }
@@ -38763,10 +38767,10 @@ async function buildIndex(greek, hebrew, lxx) {
   await addStore(lxx);
   indexReady = true;
   console.debug(
-    `ScriptureScribe: search index built \u2014 ${strongsIndex.size} Strong's entries, ${morphIndex.size} morph patterns`
+    `Hyperbible: search index built \u2014 ${strongsIndex.size} Strong's entries, ${morphIndex.size} morph patterns`
   );
   if (morphIndex.size === 0) {
-    console.warn("ScriptureScribe: No morphology data found in interlinear files. Morph search (\u03A9) will return 0 results. Check your strongs-greek.json for 'm' fields.");
+    console.warn("Hyperbible: No morphology data found in interlinear files. Morph search (\u03A9) will return 0 results. Check your strongs-greek.json for 'm' fields.");
   }
 }
 function isIndexBuilt() {

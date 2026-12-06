@@ -4,14 +4,14 @@ import {
 } from "obsidian";
 import { ViewPlugin, DecorationSet, Decoration, ViewUpdate, EditorView } from "@codemirror/view";
 import { syntaxTree } from "@codemirror/language";
-import { ScriptureScribeSettings, DEFAULT_SETTINGS, translationInfo } from "./settings";
+import { HyperbibleSettings, DEFAULT_SETTINGS, translationInfo } from "./settings";
 import { setDefAdvanced } from "./defHelpers";
-import { parseScriptureRefs, parseBlockRun, continuesAcrossBlank, ScriptureRef, refToString } from "./parser";
+import { parseScriptureRefs, parseBlockRun, continuesAcrossBlank, startsWithVerseMarker, ScriptureRef, refToString } from "./parser";
 import { ScriptureTooltip } from "./tooltip";
 import { VerseCard } from "./verseCard";
 import { seedSkinFolder, readSkin, BUILTIN_SKIN_HTML } from "./verseCardSkins";
-import { embedAllRefs } from "./embedEngine";
-import { ScriptureScribeSettingTab } from "./settingsTab";
+import { embedAllRefs, configureEmbedEngine } from "./embedEngine";
+import { HyperbibleSettingTab } from "./settingsTab";
 import { getKJVData, ensureKJVData } from "./fetcher";
 import { initLazyLoader } from "./interlinear";
 import { ScriptureReadingPanel, READING_PANEL_VIEW_TYPE } from "./readingPanel";
@@ -23,7 +23,7 @@ import { configureDataLoader, clearDataLoader } from "./dataLoader";
 import { isDataInstalled, installData, DATA_SIZE_MB } from "./dataInstaller";
 import { configureFonts } from "./fonts";
 
-function buildCM6Plugin(getTooltip: () => ScriptureTooltip | null, getSettings: () => ScriptureScribeSettings) {
+function buildCM6Plugin(getTooltip: () => ScriptureTooltip | null, getSettings: () => HyperbibleSettings) {
   return ViewPlugin.fromClass(class {
     decorations: DecorationSet;
     constructor(view: EditorView) { this.decorations = this.build(view); }
@@ -34,9 +34,11 @@ function buildCM6Plugin(getTooltip: () => ScriptureTooltip | null, getSettings: 
         let first = view.state.doc.lineAt(visible.from);
         while (first.number > 1 && first.text.trim() && !/^\s*#{1,6}\s/.test(first.text)) {
           let previous = view.state.doc.line(first.number - 1);
-          // A list introduced by a colon-ended line one blank line up still belongs to that line's run.
+          // A list introduced by a colon-ended line, or a line opening with a verse marker ("V5"), still
+          // belongs to the run above the blank lines.
           if (!previous.text.trim() && previous.number > 1) {
-            const lead = view.state.doc.line(previous.number - 1);
+            let lead = view.state.doc.line(previous.number - 1);
+            while (!lead.text.trim() && lead.number > 1) lead = view.state.doc.line(lead.number - 1);
             if (continuesAcrossBlank(lead.text, first.text)) previous = lead;
           }
           if (!previous.text.trim() || /^\s*#{1,6}\s/.test(previous.text)) break;
@@ -78,8 +80,8 @@ function buildCM6Plugin(getTooltip: () => ScriptureTooltip | null, getSettings: 
   }, { decorations: v => v.decorations });
 }
 
-export default class ScriptureScribePlugin extends Plugin {
-  settings!: ScriptureScribeSettings;
+export default class HyperbiblePlugin extends Plugin {
+  settings!: HyperbibleSettings;
   tooltip!: ScriptureTooltip;
   private scanStarted = false;
   private disposed = false;
@@ -92,6 +94,7 @@ export default class ScriptureScribePlugin extends Plugin {
 
   async onload(): Promise<void> {
     await this.loadSettings();
+    configureEmbedEngine(this.app);
     try {
       const key = "scripture-scribe-index-device";
       this.cacheIdentity = localStorage.getItem(key) ?? crypto.randomUUID();
@@ -173,6 +176,9 @@ export default class ScriptureScribePlugin extends Plugin {
     // Bible text loads on demand; pre-load it shortly after startup so the first hover is instant.
     window.setTimeout(() => { void ensureKJVData(); }, 1500);
     this.tooltip.card.onNavigate = direction => { void this.navigateRecordingCard(direction); };
+    this.tooltip.card.onExitCardMode = () => {
+      void this.tooltip.setCardMode(false).then(() => new Notice("Tooltips are back. Tap the card button in any tooltip to return to Card Mode.", 3500));
+    };
     this.tooltip.cardContext = (ref, text, editor) => this.recordingContext(ref, text, editor);
     this.registerDomEvent(document, "keydown", (event: KeyboardEvent) => {
       if (!this.tooltip.card?.isVisible() || event.isComposing) return;
@@ -182,7 +188,7 @@ export default class ScriptureScribePlugin extends Plugin {
       }
     });
 
-    this.addSettingTab(new ScriptureScribeSettingTab(this.app, this));
+    this.addSettingTab(new HyperbibleSettingTab(this.app, this));
 
     // Register the persistent reading panel view type
     this.registerView(
@@ -341,7 +347,7 @@ export default class ScriptureScribePlugin extends Plugin {
         menu.addSeparator();
 
         menu.addItem(item => item
-          .setTitle("Open in ScriptureScribe")
+          .setTitle("Open in Hyperbible")
           .setIcon("book-open")
           .onClick(async () => {
             const panel = await this.activatePanel();
@@ -376,25 +382,25 @@ export default class ScriptureScribePlugin extends Plugin {
       })
     );
 
-    console.debug("ScriptureScribe loaded ✓");
+    console.debug("Hyperbible loaded ✓");
   }
 
   /** Downloads and unpacks the Bible data on first run, then reloads the plugin so every feature sees it. */
   private async ensureBibleData(): Promise<void> {
     const dir = this.manifest.dir!, adapter = this.app.vault.adapter;
     if (this.disposed || await isDataInstalled(adapter, dir)) return;
-    const notice = new Notice(`ScriptureScribe: downloading the Bible data (${DATA_SIZE_MB} MB, one time)…`, 0);
+    const notice = new Notice(`Hyperbible: downloading the Bible data (${DATA_SIZE_MB} MB, one time)…`, 0);
     try {
       await installData(adapter, dir, (stage, percent) => {
-        if (stage === "install") notice.setMessage(`ScriptureScribe: installing the Bible data… ${percent}%`);
+        if (stage === "install") notice.setMessage(`Hyperbible: installing the Bible data… ${percent}%`);
       });
     } catch (error) {
-      console.error("ScriptureScribe: Bible data download failed", error);
-      notice.setMessage("ScriptureScribe: couldn't download the Bible data. Check your connection; it will try again next time Obsidian starts.");
+      console.error("Hyperbible: Bible data download failed", error);
+      notice.setMessage("Hyperbible: couldn't download the Bible data. Check your connection; it will try again next time Obsidian starts.");
       window.setTimeout(() => notice.hide(), 15000);
       return;
     }
-    notice.setMessage("ScriptureScribe: Bible data installed. Ready to study.");
+    notice.setMessage("Hyperbible: Bible data installed. Ready to study.");
     window.setTimeout(() => notice.hide(), 6000);
     if (this.disposed) return;
     // Reload so the panel, tooltips and search start fresh with the data present.
@@ -436,7 +442,7 @@ export default class ScriptureScribePlugin extends Plugin {
     this.applyInterfacePrefs();
   }
 
-  /** Interface text size and reduced motion apply to every ScriptureScribe surface through <body>. */
+  /** Interface text size and reduced motion apply to every Hyperbible surface through <body>. */
   applyInterfacePrefs(): void {
     const scale = Math.min(150, Math.max(80, Number(this.settings.display.uiTextScale) || 100)) / 100;
     document.body.setCssProps({ "--ss-ui-scale": String(scale) });
@@ -496,11 +502,21 @@ export default class ScriptureScribePlugin extends Plugin {
     // A list introduced by a colon-ended line one blank line up continues that line's run. The rendered
     // list items carry no "- " marker for the parser to see, so the blank line itself is left out.
     if (i > 0 && !lines[i].trim() && continuesAcrossBlank(lines[i - 1], lines[info.lineStart] ?? "")) i--;
-    for (; i >= 0 && lead.length < 60; i--) {
+    let below = lines[info.lineStart] ?? "";
+    for (; i >= 0 && lead.length < 120; i--) {
       const line = lines[i];
-      // Stop at blank lines, frontmatter fences and code fences, none of which the editor reads across.
-      if (!line.trim() || /^(?:---|\.\.\.)\s*$/.test(line) || /^\s*(?:```|~~~)/.test(line)) break;
+      if (!line.trim()) {
+        // A paragraph opening with a verse marker ("V5") keeps the reference above the blank lines,
+        // as in the editor; the blank line stays so the parser sees the paragraph break.
+        if (!startsWithVerseMarker(below)) break;
+        while (i > 0 && !lines[i - 1].trim()) i--;
+        lead.unshift("");
+        continue;
+      }
+      // Stop at frontmatter fences, code fences and headings, none of which the editor reads across.
+      if (/^(?:---|\.\.\.)\s*$/.test(line) || /^\s*(?:```|~~~)/.test(line) || /^\s*#{1,6}\s/.test(line)) break;
       lead.unshift(line);
+      below = line;
     }
     return lead.join("\n");
   }
@@ -719,7 +735,7 @@ export default class ScriptureScribePlugin extends Plugin {
         if (!this.disposed) this.getReadingPanel()?.onVaultIndexReady();
       }).catch(error => {
         this.scanPromise = null;
-        console.error("ScriptureScribe: vault scan failed", error);
+        console.error("Hyperbible: vault scan failed", error);
       });
     return this.scanPromise;
   }

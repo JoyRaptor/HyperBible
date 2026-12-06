@@ -1,5 +1,5 @@
 {
-  "name": "scripture-scribe",
+  "name": "hyperbible",
   "version": "1.0.0",
   "description": "Obsidian plugin for non-invasive scripture reference hovers and smart embedding",
   "main": "main.js",

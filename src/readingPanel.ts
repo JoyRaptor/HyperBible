@@ -1,5 +1,5 @@
 import { fixStyle, setFixedStyles, clearStyle, setStyle, setStyleText, styleOf } from "./styleClasses";
-import { setHtml, makeKeyboardClickable } from "./dom";
+import { setHtml, makeKeyboardClickable, onLongPress } from "./dom";
 import { expandRef } from "./parser";
 import { mapToHebrew } from "./versification";
 import { renderPassage } from "./textFormatting";
@@ -8,18 +8,19 @@ import { ScriptureRef, refToString, parseScriptureRefs } from "./parser";
 import { ensureKJVData, getScripture, getKJVData, sourceLabel } from "./fetcher";
 import { fillVersionMenu } from "./versionMenu";
 import { fetchInterlinear, fetchStrongsDefinition, InterlinearWord, getGreekData, getHebrewData, getLXXData, OT_BOOKS } from "./interlinear";
-import { ScriptureScribeSettings } from "./settings";
+import { HyperbibleSettings } from "./settings";
 import { getEmbeddingSource } from "./semanticSearch";
 import { buildSimpleDefinition, buildSimpleDom, buildAdvancedDefinition, makeSpeakerLink, makeGlobeLink, isDefAdvanced, toggleDefAdvanced, DefCallbacks, setDefPalette } from "./defHelpers";
 import { ensureCrossRefData, getCrossRefs, isCrossRefLoaded } from "./crossRefs";
 import { ensureSearchIndex, buildSearchIndex, search, isIndexBuilt, SearchResult, getKJVText, morphSearch, isMorphIndexBuilt } from "./searchIndex";
 import { renderGrammar } from "./grammarView";
+import { findParallelWord } from "./wordBridge";
 import { readGrammar, scholarLine, tileLabel } from "./grammar";
 import { BibleModeView } from "./bibleMode";
 import { BIBLE_BOOKS } from "./bibleData";
 import { openBibleSvg, researchBibleSvg, scrollSvg } from "./svgAssets";
 import { getIcon } from "./iconRegistry";
-import { embedSingleRef, embedAtCursor, getGlobalEmbedStyle, setGlobalEmbedStyle } from "./embedEngine";
+import { embedSingleRef, embedAtCursor, getGlobalEmbedStyle, setGlobalEmbedStyle, embedWord } from "./embedEngine";
 import { getVerseOfTheDay } from "./verseOfTheDay";
 import {
   getNotesForVerse,
@@ -87,7 +88,7 @@ function skeletonCard(): HTMLElement {
 // ── Main class ────────────────────────────────────────────────────────────────
 
 export class ScriptureReadingPanel extends ItemView {
-  settings: ScriptureScribeSettings;
+  settings: HyperbibleSettings;
   private onSaveSettings: () => Promise<void>;
 
   private currentRef: ScriptureRef | null = null;
@@ -98,6 +99,10 @@ export class ScriptureReadingPanel extends ItemView {
   // Tracks every navigation across Research mode, Bible mode, and Search mode.
   // Each entry describes the state to restore when the user taps Back.
   private navStack: NavEntry[] = [];
+  /** The interlinear words shown in the grid, in card order. */
+  private gridWords: InterlinearWord[] = [];
+  /** A selected word kept while the interlinear is switched off, to reopen in the next language. */
+  private carriedSelection: { word: InterlinearWord; index: number; count: number } | null = null;
   /** The query and scrolling list of the search results on screen, so Back can return to the same spot. */
   private activeSearchQuery = "";
   private searchListEl: HTMLElement | null = null;
@@ -180,14 +185,14 @@ export class ScriptureReadingPanel extends ItemView {
   private backlinkEl!: HTMLElement;
   private intLbl!: HTMLElement;
 
-  constructor(leaf: WorkspaceLeaf, settings: ScriptureScribeSettings, onSaveSettings: () => Promise<void>) {
+  constructor(leaf: WorkspaceLeaf, settings: HyperbibleSettings, onSaveSettings: () => Promise<void>) {
     super(leaf);
     this.settings = settings;
     this.onSaveSettings = onSaveSettings;
   }
 
   getViewType() { return READING_PANEL_VIEW_TYPE; }
-  getDisplayText() { return "ScriptureScribe"; }
+  getDisplayText() { return "Hyperbible"; }
   getIcon() { return "book-open"; }
 
   // ── Lifecycle ─────────────────────────────────────────────────────────────
@@ -244,13 +249,16 @@ export class ScriptureReadingPanel extends ItemView {
     const raw = getRefBookPalette(refStr, this.settings.display?.useBookColors ?? true);
     const pal = contrastSafePalette(raw);
     this.P = pal.base;
-    // The book color for the keyboard focus ring and the docked search section.
-    setStyle(this.contentEl, "--ss-dock-accent", this.P);
     this.PL = pal.light;
     this.PM = pal.mid;
     this.PD = pal.dark;
     this.PX = pal.textOnLight;
     this.PV = pal.textOnVivid;
+    // The current book's colors as variables, so open search results, the focus ring and the
+    // docked search section recolor when the book changes instead of keeping the old book's colors.
+    this.contentEl.setCssProps({
+      "--ss-dock-accent": this.P, "--ss-sr-light": this.PL, "--ss-sr-mid": this.PM, "--ss-sr-deep": this.PX,
+    });
     setDefPalette(this.P, this.PL, this.PM, this.PD, this.PX);
     if (this.intLbl) setStyle(this.intLbl, "color", this.P);
     // Update button icon/hint when book changes (OT <-> NT transition)
@@ -342,7 +350,7 @@ export class ScriptureReadingPanel extends ItemView {
       }
       setStyle(this.backBtn, "color", this.P);
 
-      console.debug(`ScriptureScribe panel: setRef called for "${refToString(ref)}"`);
+      console.debug(`Hyperbible panel: setRef called for "${refToString(ref)}"`);
 
       this.refLbl.textContent = refToString(ref);
       if (this.intLbl) this.intLbl.title = `Hebrew address: ${refToString(mapToHebrew(ref))}`;
@@ -402,7 +410,7 @@ export class ScriptureReadingPanel extends ItemView {
       this.renderBacklinks(ref);
 
     } catch (err) {
-      console.error("ScriptureScribe panel: setRef error", err);
+      console.error("Hyperbible panel: setRef error", err);
     }
   }
 
@@ -760,7 +768,7 @@ export class ScriptureReadingPanel extends ItemView {
     }
 
     if (!morphPat || morphPat === "*" && !strongsNum) {
-      new Notice("ScriptureScribe: Enter a lemma or a morph pattern to search.");
+      new Notice("Hyperbible: Enter a lemma or a morph pattern to search.");
       return;
     }
 
@@ -880,7 +888,7 @@ export class ScriptureReadingPanel extends ItemView {
     collapseBtn.setAttribute("aria-expanded", String(!(this.searchDocked && this.searchCollapsed)));
     hdrLeft.addEventListener("click", (e) => { e.stopPropagation(); this.toggleSearchCollapsed(); });
     const lbl = hdrLeft.createEl("span");
-    setStyleText(lbl, `font-size:calc(11px * var(--ss-ui-scale, 1)); font-weight:700; color:${this.P}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;`);
+    setStyleText(lbl, `font-size:calc(11px * var(--ss-ui-scale, 1)); font-weight:700; color:var(--ss-dock-accent); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;`);
 
     const modeLabel: Record<string, string> = {
       strongs:  "Strong's",
@@ -953,10 +961,10 @@ export class ScriptureReadingPanel extends ItemView {
       setStyleText(percBtn, `
         background:none; border:none; font-size:calc(10px * var(--ss-ui-scale, 1)); font-weight:700; padding:2px 6px; cursor:pointer;
         transition:color 0.12s, opacity 0.12s;
-        ${isScore ? `color:${this.P}; opacity:1;` : `color:var(--text-muted); opacity:0.6;`}
+        ${isScore ? `color:var(--ss-dock-accent); opacity:1;` : `color:var(--text-muted); opacity:0.6;`}
       `);
       percBtn.addEventListener("mouseenter", () => {
-        if (!isScore) { fixStyle(percBtn, "ss-s-opacity__0-9"); setStyle(percBtn, "color", this.P); }
+        if (!isScore) { fixStyle(percBtn, "ss-s-opacity__0-9"); setStyle(percBtn, "color", "var(--ss-dock-accent)"); }
       });
       percBtn.addEventListener("mouseleave", () => {
         if (!isScore) { fixStyle(percBtn, "ss-s-opacity__0-6"); fixStyle(percBtn, "ss-s-color__var-text-muted"); }
@@ -976,11 +984,11 @@ export class ScriptureReadingPanel extends ItemView {
     setStyleText(sortBtn, `
       background:none; border:none; font-size:calc(10px * var(--ss-ui-scale, 1)); font-weight:700; padding:2px 6px; cursor:pointer;
       transition:color 0.12s, opacity 0.12s; margin-right:4px;
-      ${isBookSort ? `color:${this.P}; opacity:1;` : `color:var(--text-muted); opacity:0.6;`}
+      ${isBookSort ? `color:var(--ss-dock-accent); opacity:1;` : `color:var(--text-muted); opacity:0.6;`}
     `);
     sortBtn.addEventListener("mouseenter", () => {
         fixStyle(sortBtn, "ss-s-opacity__1");
-        if (!isBookSort) setStyle(sortBtn, "color", this.P);
+        if (!isBookSort) setStyle(sortBtn, "color", "var(--ss-dock-accent)");
     });
     sortBtn.addEventListener("mouseleave", () => {
         if (!isBookSort) { fixStyle(sortBtn, "ss-s-opacity__0-6"); fixStyle(sortBtn, "ss-s-color__var-text-muted"); }
@@ -992,7 +1000,7 @@ export class ScriptureReadingPanel extends ItemView {
 
     const backBtn = rightSide.createEl("button");
     backBtn.textContent = "Close search";
-    setStyleText(backBtn, `background:none;border:none;box-shadow:none;cursor:pointer;font-size:calc(10px * var(--ss-ui-scale, 1));color:${this.P};padding:0 0 0 6px;font-weight:600;`);
+    setStyleText(backBtn, `background:none;border:none;box-shadow:none;cursor:pointer;font-size:calc(10px * var(--ss-ui-scale, 1));color:var(--ss-dock-accent);padding:0 0 0 6px;font-weight:600;`);
     backBtn.addEventListener("click", (e) => { e.stopPropagation(); this.exitSearch(); });
 
 
@@ -1010,20 +1018,20 @@ export class ScriptureReadingPanel extends ItemView {
         const defPanel = this.searchResultsEl.createEl("div");
         setStyleText(defPanel, `
           flex-shrink:0; margin:6px 8px 2px; border-radius:7px;
-          padding:8px 10px; background:${this.PL};
-          border:1px solid ${this.PM};
+          padding:8px 10px; background:var(--ss-sr-light);
+          border:1px solid var(--ss-sr-mid);
         `);
         const defHdr = defPanel.createEl("div");
-        setStyleText(defHdr, `font-size:calc(10px * var(--ss-ui-scale, 1));color:${this.PX};font-weight:700;margin-bottom:4px;`);
+        setStyleText(defHdr, `font-size:calc(10px * var(--ss-ui-scale, 1));color:var(--ss-sr-deep);font-weight:700;margin-bottom:4px;`);
         defHdr.textContent = `${strongsToFetch} · loading…`;
         const defBody = defPanel.createEl("div");
-        setStyleText(defBody, `font-size:calc(11px * var(--ss-ui-scale, 1));color:${this.PX};line-height:1.6;`);
+        setStyleText(defBody, `font-size:calc(11px * var(--ss-ui-scale, 1));color:var(--ss-sr-deep);line-height:1.6;`);
         defBody.textContent = "";
 
         void fetchStrongsDefinition(strongsToFetch).then(def => {
           if (!def) { defHdr.textContent = strongsToFetch!; defBody.textContent = "Definition unavailable."; return; }
           defHdr.textContent = [def.number, def.original, def.transliteration].filter(Boolean).join(" · ");
-          defBody.textContent = buildSimpleDefinition(def.definition);
+          defBody.textContent = buildSimpleDefinition(def.definition, def.biblical);
         });
       }
     }
@@ -1114,7 +1122,7 @@ export class ScriptureReadingPanel extends ItemView {
         const mw = result.matchedWord;
         const parts = [mw.original, mw.gloss, mw.strongs].filter(Boolean);
         chip.textContent = parts.join(" · ");
-        setStyleText(chip, `font-size:calc(9px * var(--ss-ui-scale, 1));color:${this.PM};font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:1;min-width:0;`);
+        setStyleText(chip, `font-size:calc(9px * var(--ss-ui-scale, 1));color:var(--ss-sr-mid);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:1;min-width:0;`);
       }
       
       if (result.source) {
@@ -1127,7 +1135,7 @@ export class ScriptureReadingPanel extends ItemView {
                     : "🔍";
         badge.textContent = `${icon} ${result.source}`;
         if (result.score) badge.title = `Score: ${(result.score * 100).toFixed(1)}%`;
-        setStyleText(badge, `font-size:calc(9px * var(--ss-ui-scale, 1)); background:${this.PL}; color:${this.P}; padding:1px 4px; border-radius:4px; font-weight:700; border:1px solid ${this.P}30;`);
+        setStyleText(badge, `font-size:calc(9px * var(--ss-ui-scale, 1)); background:var(--ss-sr-light); color:var(--ss-dock-accent); padding:1px 4px; border-radius:4px; font-weight:700; border:1px solid color-mix(in srgb, var(--ss-dock-accent) 19%, transparent);`);
       }
 
       const preview = row.createEl("div");
@@ -1278,7 +1286,6 @@ export class ScriptureReadingPanel extends ItemView {
     const collapsed = docked && this.searchCollapsed;
     this.searchResultsEl.toggleClass("ss-search-dock", docked);
     this.searchResultsEl.toggleClass("is-collapsed", collapsed);
-    setStyle(this.searchResultsEl, "--ss-dock-accent", this.P);
     this.searchResultsEl.querySelector(".ss-search-collapse")?.setAttribute("aria-expanded", String(!collapsed));
   }
 
@@ -1569,7 +1576,7 @@ export class ScriptureReadingPanel extends ItemView {
       if (dd) setStyle(dd, "display", styleOf(dd, "display") === "none" ? "block" : "none");
     });
 
-    // ⚙ Settings gear — opens ScriptureScribe settings tab
+    // ⚙ Settings gear — opens Hyperbible settings tab
     const gearBtn = rightBar.createEl("button");
     setTooltip(gearBtn, "Settings");
     setFixedStyles(gearBtn, "ss-s-box-sizing__border-box", "ss-s-width__22px", "ss-s-height__22px", "ss-s-padding__0", "ss-s-background__transparent-imp", "ss-s-border__none-imp", "ss-s-box-shadow__none-imp", "ss-s-cursor__pointer", "ss-s-color__var-text-muted", "ss-s-flex-shrink__0", "ss-s-display__flex", "ss-s-align-items__center", "ss-s-justify-content__center", "ss-s-opacity__0-55", "ss-s-transition__opacity-0-15s-transform-0-2s");
@@ -2159,6 +2166,17 @@ export class ScriptureReadingPanel extends ItemView {
 
   /** Cycle the interlinear state and re-render */
   private cycleInterlinearState(): void {
+    // The open word card, so it can follow into the other language (Hebrew <-> Greek).
+    const selectedCard = this.activeStrongsCard && styleOf(this.sdefEl, "display") !== "none" ? this.activeStrongsCard : null;
+    const cards = Array.from(this.gridEl?.children ?? []);
+    const selectedIndex = selectedCard ? cards.indexOf(selectedCard) : -1;
+    let selection = selectedIndex >= 0
+      ? { word: this.gridWords[selectedIndex], index: selectedIndex, count: cards.length }
+      : null;
+    // Old Testament books cycle Hebrew -> Greek -> off -> Hebrew, so the selection is carried
+    // across the "off" step until the grid comes back.
+    selection ??= this.carriedSelection;
+    this.carriedSelection = null;
     if (this.isOT) {
       // OT: off -> MT -> LXX -> off
       if      (this.interlinearState === "off") this.interlinearState = "MT";
@@ -2173,12 +2191,31 @@ export class ScriptureReadingPanel extends ItemView {
     if (this.interlinearState === "MT")  this.lastInterlinearIcon = "\u05d0";
     if (this.interlinearState === "LXX") this.lastInterlinearIcon = "\u03b1";
     this.applyLayout();
+    if (this.interlinearState === "off") this.carriedSelection = selection;
     if (this.currentRef && this.interlinearState !== "off") {
       // Re-fetch interlinear for the selected mode
       const lang = this.interlinearState === "MT" ? "hebrew" : "greek";
       void fetchInterlinear(this.currentRef, lang === "greek" ? "greek" : "hebrew", this.interlinearState === "LXX" ? "LXX" : "KJV")
-        .then(words => this.renderGrid(words));
+        .then(words => {
+          this.renderGrid(words);
+          if (selection) void this.followSelection(selection.word, selection.index, selection.count);
+        });
     }
+  }
+
+  /**
+   * After switching between Hebrew and Greek, open the card for the same word in the new language
+   * (see wordBridge.ts), or close the old language's card when no word matches.
+   */
+  private async followSelection(word: InterlinearWord, index: number, count: number): Promise<void> {
+    const shown = this.gridWords;
+    const match = await findParallelWord(word, index, count, shown);
+    if (shown !== this.gridWords) return; // the grid changed again while matching
+    const card = match >= 0 ? this.gridEl.children[match] as HTMLElement | undefined : undefined;
+    this.activeStrongsCard = null; // the old card left with the old grid
+    if (!card) { this.closeSdef(); return; }
+    card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    this.handleCardClick(card, card.dataset.strongs ?? "", card.dataset.morph);
   }
 
   /** Sync the toggle button's icon and color to current state */
@@ -2235,6 +2272,7 @@ export class ScriptureReadingPanel extends ItemView {
     const filtered = words.filter(w => w.original && w.original !== "—");
 
     if (!filtered.length) {
+      this.gridWords = [];
       setFixedStyles(this.gridEl, "ss-s-display__flex", "ss-s-align-items__center", "ss-s-justify-content__center", "ss-s-padding__16px", "ss-s-font-size__11px", "ss-s-color__var-text-muted", "ss-s-text-align__center");
       setHtml(this.gridEl, `
         No interlinear data for this verse.<br>
@@ -2247,6 +2285,7 @@ export class ScriptureReadingPanel extends ItemView {
 
     setFixedStyles(this.gridEl, "ss-s-display__flex", "ss-s-flex-wrap__wrap", "ss-s-align-content__flex-start", "ss-s-gap__5px", "ss-s-padding__8px");
     this.gridEl.empty();
+    this.gridWords = filtered;
     for (const word of filtered) this.gridEl.appendChild(this.buildWordCard(word));
 
     // Auto-activate card if coming from a Strong's search
@@ -2254,7 +2293,7 @@ export class ScriptureReadingPanel extends ItemView {
       const pending = this.pendingStrongsHighlight;
       this.pendingStrongsHighlight = null;
       const target = this.gridEl.querySelector<HTMLElement>(`[data-strongs="${pending}"]`);
-      console.debug(`ScriptureScribe: auto-activate ${pending} → found=${!!target}`);
+      console.debug(`Hyperbible: auto-activate ${pending} → found=${!!target}`);
       if (target) {
         setTimeout(() => {
           target.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -2360,6 +2399,8 @@ export class ScriptureReadingPanel extends ItemView {
       }
     });
     makeKeyboardClickable(card);
+    // Long-press: put this word and its address into the note (a swipe still changes verse).
+    onLongPress(card, () => this.insertWordIntoNote(word));
     card.addEventListener("click", (e) => {
       // Don't trigger card if the user is just trying to drag-select text
       if (window.getSelection()?.toString().length) return;
@@ -2394,6 +2435,14 @@ export class ScriptureReadingPanel extends ItemView {
   }
 
   // ── Strong's drawer ───────────────────────────────────────────────────────
+
+  /** Long-press on a word card: insert the word and its address into the note at the cursor. */
+  private insertWordIntoNote(word: InterlinearWord): void {
+    const ed = this.getBestEditor();
+    if (!ed || !this.currentRef) { new Notice("Hyperbible: open a note first, then long-press the word again."); return; }
+    const source = word.language === "greek" && OT_BOOKS.has(this.currentRef.book) ? "LXX" : undefined;
+    void embedWord(ed, word, this.currentRef, source);
+  }
 
   private handleCardClick(card: HTMLElement, strongsNum: string, morph?: string): void {
     // Toggle off if same card clicked again
@@ -2560,7 +2609,7 @@ export class ScriptureReadingPanel extends ItemView {
         .filter(Boolean).join(" · ");
       speakerWrap.appendChild(makeSpeakerLink(def.number, def.original, def.transliteration));
       speakerWrap.appendChild(makeGlobeLink(def.number));
-      buildSimpleDom(simpleEl, def.definition);
+      buildSimpleDom(simpleEl, def.definition, def.biblical);
       advancedEl.empty();
       buildAdvancedDefinition(advancedEl, def.definition, callbacks);
     } else {

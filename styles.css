@@ -1,4 +1,4 @@
-/* ScriptureScribe — styles.css */
+/* Hyperbible — styles.css */
 
 .ss-ref-highlight {
   border-bottom: 1.5px dotted var(--text-accent, #534AB7);
@@ -428,6 +428,20 @@ body.ss-reduce-motion :is([class*="ss-"], [class*="ss-"] *)::after {
 .ss-gram-line { font-weight: 700; color: var(--ss-gram-accent); font-variant: all-small-caps; letter-spacing: .04em; font-size: calc(11.5px * var(--ss-ui-scale, 1)); line-height: 1.35; }
 .ss-gram-code { margin-top: 6px; font-family: var(--font-monospace, monospace); font-size: calc(9.5px * var(--ss-ui-scale, 1)); color: var(--ss-gram-accent); opacity: .8; }
 .ss-gram-code.is-link { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
+
+/* A sourced note under a word's meanings (set in MEANING_OVERRIDES, defHelpers.ts), on the light card. */
+.ss-word-note {
+  margin-top: 10px; padding: 9px 11px; border-radius: 8px;
+  background: rgba(255, 255, 255, .6); border-left: 3px solid #534AB7;
+  color: #2a2838; font-size: calc(10.5px * var(--ss-ui-scale, 1)); line-height: 1.5;
+}
+.ss-word-note-title { margin-bottom: 3px; font-weight: 700; color: #3C3489; font-size: calc(11px * var(--ss-ui-scale, 1)); }
+.ss-word-note-intro { margin-bottom: 6px; }
+.ss-word-note-source { margin: 6px 0; padding-left: 8px; border-left: 2px solid rgba(83, 74, 183, .3); }
+.ss-word-note-quote { color: #1a1a2e; }
+.ss-word-note-latin { margin-top: 2px; font-style: italic; color: #5a5a7a; font-size: calc(10px * var(--ss-ui-scale, 1)); }
+.ss-word-note-cite { margin-top: 2px; font-weight: 700; color: #534AB7; font-size: calc(10px * var(--ss-ui-scale, 1)); }
+.ss-word-note-after { margin-top: 6px; color: #3d3a4f; }
 
 /* ── Fixed style values (generated; set from code with fixStyle) ── */
 /* ID-level specificity instead of !important: like the inline styles these replace, they beat

@@ -52,6 +52,13 @@ const RUNTIME_SOURCE = `(function(){
     state = s;
     root.setAttribute("data-state", s);
     emit(s, null);
+    if (s === "hold") reportLayout();
+  }
+  // Where the version label sits, so a tap on it (phones) can switch back to tooltips.
+  function reportLayout(){
+    var v = $("version");
+    var r = v && v.getBoundingClientRect();
+    post({ type: "layout", version: r && r.width ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null });
   }
   function post(msg){ msg.ss = 1; parent.postMessage(msg, "*"); }
 
@@ -90,6 +97,7 @@ const RUNTIME_SOURCE = `(function(){
       }
       post({ type: "fit", px: t.style.fontSize, bw: bw, bh: bh, th: t.offsetHeight, ih: window.innerHeight, ok: ok });
     } finally { fitting = false; }
+    if (state === "hold") reportLayout();
   }
   function watchBox(){
     var t = $("text");
@@ -234,6 +242,9 @@ export class VerseCard {
   private page = 0;
   private pageCount = 1;
   onNavigate: ((direction: number) => void) | null = null;
+  /** Tapping the version label (KJV) on a phone leaves Card Mode for tooltips. */
+  onExitCardMode: (() => void) | null = null;
+  private versionRect: { left: number; top: number; right: number; bottom: number } | null = null;
   private building: Promise<void> | null = null;
   private onMessage = (e: MessageEvent) => {
     if (!this.frame || e.source !== this.frame.contentWindow) return;
@@ -245,6 +256,8 @@ export class VerseCard {
       this.queue = [];
     } else if (m.type === "idle") {
       this.finishHide();
+    } else if (m.type === "layout") {
+      this.versionRect = m.version && typeof m.version.left === "number" ? m.version : null;
     }
   };
 
@@ -308,6 +321,7 @@ export class VerseCard {
     this.visible = false;
     this.currentKey = null;
     this.queue = [];
+    this.versionRect = null;
     this.setCursorHidden(false); // pointer returns the moment you leave the verse
     if (!this.frame || !this.ready) { this.finishHide(); return; }
     this.send({ ss: 1, type: "hide" });
@@ -403,7 +417,13 @@ export class VerseCard {
       // Phones have no hover to leave: a tap anywhere dismisses the card.
       if (window.matchMedia && window.matchMedia("(hover: none)").matches) {
         fixStyle(o, "ss-s-pointer-events__auto");
-        o.addEventListener("click", () => this.hide(true));
+        // The version label (KJV) doubles as a hidden "back to tooltips" button.
+        o.addEventListener("click", (e: MouseEvent) => {
+          const r = this.versionRect, pad = 18;
+          const onVersion = !!r && e.clientX >= r.left - pad && e.clientX <= r.right + pad && e.clientY >= r.top - pad && e.clientY <= r.bottom + pad;
+          this.hide(true);
+          if (onVersion) this.onExitCardMode?.();
+        });
       }
     }
     this.frame?.remove();

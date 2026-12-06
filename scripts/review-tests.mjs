@@ -13,7 +13,9 @@ const cases=[
  ['Rom 3:24; Eph 2:8',['Romans 3:24','Ephesians 2:8']],['Jn 3:16 and v. 18',['John 3:16','John 3:18']],
  ['Jn 3:16; vv. 19-20, verse 21, verses 22-23',['John 3:16','John 3:19-20','John 3:21','John 3:22-23']],
  ['1Jn5:13 and v. 14',['1 John 5:13','1 John 5:14']],['1 Jn 2:1\n\nDort V.10',['1 John 2:1']],
- ['## Heading Rom 8:1\nVol. 2 then v. 4',['Romans 8:1']],['Jn 3:16\n\nverse 4',['John 3:16']],
+ ['## Heading Rom 8:1\nVol. 2 then v. 4',['Romans 8:1']],['Jn 3:16\n\nverse 4',['John 3:16','John 3:4']],['Jn 3:16\n\nSome prose v4',['John 3:16']],
+ ['1 Pet 1:1\nv2 V3 v4\n\nV5\n\nv6',['1 Peter 1:1','1 Peter 1:2','1 Peter 1:3','1 Peter 1:4','1 Peter 1:5','1 Peter 1:6']],
+ ['Jn 3:16\n\n- v17 world\n\nprose v20',['John 3:16','John 3:17']],
  ['Mt 5:17a',['Matthew 5:17']],['Rom 8:28ff',['Romans 8:28']],['Jn 3.16',['John 3:16']],['read Gen 12',['Genesis 12']],
  ['In Jn 3:16, 2 things stand out',['John 3:16']],['Jas 2:14-17, 20, 24',['James 2:14-17,20,24']],['Jn3:16,18',['John 3:16,18']],
  ['JOHN 3:14-15',['John 3:14-15']],['2Ch20:20',['2 Chronicles 20:20']],['[[note on John 8|brief]]',[]],['`Jn 3:16`',[]],
@@ -39,6 +41,8 @@ const run=api.parseBlockRun(sermon);
 assert.deepEqual(run.map(refs=>refs.map(api.refToString)),[[],['Acts 10:39'],['Acts 10:40'],['Acts 10:41'],['Acts 10:43'],['Acts 10:44']]);
 run.forEach((refs,i)=>refs.forEach(r=>assert.match(sermon[i].text.slice(r.start,r.end),/^(?:Acts 10:39|v4\d)$/)));
 assert.deepEqual(api.parseBlockRun([{text:'the resurrection v40'}],'* the death Acts 10:39').map(r=>r.map(api.refToString)),[['Acts 10:40']],'lead-in from the section above');
+assert.deepEqual(api.parseBlockRun([{text:'v6'}],'1 Pet 1:1 v2 V3 v4\n\nV5\n').map(r=>r.map(api.refToString)),[['1 Peter 1:6']],'marker paragraphs carry across blank lines in reading mode');
+assert(api.startsWithVerseMarker('- V5 the witnesses')&&!api.startsWithVerseMarker('Vol. 5'));
 assert.deepEqual(api.parseBlockRun([{text:'Acts 10:39',isolated:true},{text:'then v40'}]).map(r=>r.map(api.refToString)),[['Acts 10:39'],[]],'headings do not anchor');
 // A chapter-only reference previews its first verse.
 const chapterRef=api.parseScriptureRefs('Psalm 50')[0];assert(chapterRef.chapterOnly);assert.equal(api.refToString(api.previewRef(chapterRef)),'Psalms 50:1');

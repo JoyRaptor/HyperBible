@@ -1,5 +1,5 @@
 import { fixStyle, setFixedStyles, clearStyle, setStyle, setStyleText, styleOf } from "./styleClasses";
-import { setHtml, makeKeyboardClickable } from "./dom";
+import { setHtml, makeKeyboardClickable, onLongPress } from "./dom";
 import { mapToHebrew } from "./versification";
 import { renderPassage } from "./textFormatting";
 import { App, Editor, setTooltip } from "obsidian";
@@ -7,14 +7,15 @@ import type { VerseCard } from "./verseCard";
 import { ScriptureRef, refToString, parseScriptureRefs, previewRef } from "./parser";
 import { getScripture, sourceLabel } from "./fetcher";
 import { fillVersionMenu } from "./versionMenu";
-import { embedSingleRef, embedInterlinear, getGlobalEmbedStyle, setGlobalEmbedStyle, setCachedCursorOffset, clearCachedCursorOffset } from "./embedEngine";
-import { ScriptureScribeSettings, VERSION_CODES, DEFAULT_SETTINGS } from "./settings";
+import { embedSingleRef, embedInterlinear, getGlobalEmbedStyle, setGlobalEmbedStyle, setCachedCursorOffset, clearCachedCursorOffset, embedWord } from "./embedEngine";
+import { HyperbibleSettings, VERSION_CODES, DEFAULT_SETTINGS } from "./settings";
 import { renderGrammar } from "./grammarView";
 import { readGrammar, scholarLine, tileLabel } from "./grammar";
 import {
   fetchInterlinear, fetchStrongsDefinition, expandMorphCode,
-  setActiveInterlinear, clearActiveInterlinear, OT_BOOKS
+  setActiveInterlinear, clearActiveInterlinear, OT_BOOKS, type InterlinearWord
 } from "./interlinear";
+import { findParallelWord } from "./wordBridge";
 import type { EmbedStyle } from "./settings";
 import { buildSimpleDefinition, buildSimpleDom, buildAdvancedDefinition, makeSpeakerLink, makeGlobeLink, isDefAdvanced, toggleDefAdvanced, DefCallbacks, setDefPalette } from "./defHelpers";
 import { getKJVText } from "./searchIndex";
@@ -39,7 +40,7 @@ const BTN_H = "24px";
 export class ScriptureTooltip {
   private el: HTMLElement;
   private app: App;
-  settings: ScriptureScribeSettings;
+  settings: HyperbibleSettings;
   private currentRef: ScriptureRef | null = null;
   private _lastEditor: Editor | null = null;
 
@@ -53,6 +54,10 @@ export class ScriptureTooltip {
   private hideTimer: ReturnType<typeof setTimeout> | null = null;
   private interlinearState: "off" | "MT" | "LXX" = "off";
   private activeTooltipCard: HTMLElement | null = null;
+  /** The interlinear words shown in the hover card's grid, in card order. */
+  private gridWords: InterlinearWord[] = [];
+  /** A selected word kept while the interlinear is switched off, to reopen in the next language. */
+  private carriedSelection: { word: InterlinearWord; index: number; count: number } | null = null;
 
   /** Full-screen verse card (set by the plugin); used instead of the tooltip in Card Mode */
   card: VerseCard | null = null;
@@ -107,7 +112,7 @@ export class ScriptureTooltip {
   }
   private saveSettings: () => Promise<void>;
 
-  constructor(app: App, settings: ScriptureScribeSettings, saveSettings: () => Promise<void>) {
+  constructor(app: App, settings: HyperbibleSettings, saveSettings: () => Promise<void>) {
     this.app      = app;
     this.settings = settings;
     this.saveSettings = saveSettings;
@@ -461,7 +466,7 @@ export class ScriptureTooltip {
       };
 
       const bodySimple = sdefEl.createDiv({ cls: "ss-sbdy-simple" });
-      buildSimpleDom(bodySimple, def.definition); // dark text: the card is pale in every theme
+      buildSimpleDom(bodySimple, def.definition, def.biblical); // dark text: the card is pale in every theme
       
       const bodyAdvanced = sdefEl.createDiv({ cls: "ss-sbdy-advanced" });
       setStyle(bodyAdvanced, "display", isDefAdvanced() ? "block" : "none");
@@ -537,7 +542,16 @@ export class ScriptureTooltip {
     const btn = this.q<HTMLElement>(".ss-int-btn")!;
     btn.onclick = (e) => {
       e.stopPropagation();
-      
+
+      // The open word card, so it can follow into the other language (Hebrew <-> Greek).
+      const grid = this.q<HTMLElement>(".ss-grid");
+      const sdef = this.q<HTMLElement>(".ss-sdef");
+      const cards = Array.from(grid?.children ?? []);
+      const index = this.activeTooltipCard && sdef && styleOf(sdef, "display") !== "none" ? cards.indexOf(this.activeTooltipCard) : -1;
+      let selection = index >= 0 && this.gridWords[index] ? { word: this.gridWords[index], index, count: cards.length } : null;
+      selection ??= this.carriedSelection;
+      this.carriedSelection = null;
+
       // Cycle state
       if (this.isOT) {
         if      (this.interlinearState === "off") this.interlinearState = "MT";
@@ -549,6 +563,7 @@ export class ScriptureTooltip {
       }
 
       if (this.interlinearState === "off") {
+        this.carriedSelection = selection; // Old Testament cycles Hebrew -> Greek -> off -> Hebrew
         clearActiveInterlinear();
         this.resetToVersePanel();
         this.updateIntBtn();
@@ -556,9 +571,26 @@ export class ScriptureTooltip {
       } else {
         this.updateIntBtn();
         this.syncEmbedBtnLabel();
-        void this.openInterlinear(ref);
+        void this.openInterlinear(ref).then(() => {
+          if (selection) void this.followSelection(selection.word, selection.index, selection.count);
+        });
       }
     };
+  }
+
+  /**
+   * After switching between Hebrew and Greek, open the card for the same word in the new language
+   * (see wordBridge.ts), or leave the definition closed when no word matches.
+   */
+  private async followSelection(word: InterlinearWord, index: number, count: number): Promise<void> {
+    const shown = this.gridWords;
+    const match = await findParallelWord(word, index, count, shown);
+    if (shown !== this.gridWords) return; // the grid changed again while matching
+    const card = match >= 0 ? this.q<HTMLElement>(".ss-grid")?.children[match] as HTMLElement | undefined : undefined;
+    this.activeTooltipCard = null; // the old card left with the old grid
+    if (!card) return;
+    card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    card.click();
   }
 
   private updateIntBtn(): void {
@@ -598,6 +630,7 @@ export class ScriptureTooltip {
     grid.empty();
 
     if (!words.length) {
+      this.gridWords = [];
       clearActiveInterlinear();
       setHtml(grid, `<div style="padding:14px;font-size:calc(12px * var(--ss-ui-scale, 1));color:var(--text-muted);width:100%;text-align:center;">
         No interlinear data for this verse.<br>
@@ -608,11 +641,9 @@ export class ScriptureTooltip {
 
     setActiveInterlinear(refToString(ref), words);
 
-    for (const word of words) {
-      if (!word.original || word.original === "—") continue;
-      const card = this.buildTooltipCard(word, sdef);
-      grid.appendChild(card);
-    }
+    this.gridWords = words.filter(w => w.original && w.original !== "—");
+    this.activeTooltipCard = null;
+    for (const word of this.gridWords) grid.appendChild(this.buildTooltipCard(word, sdef));
   }
 
   // ── Tooltip word card ─────────────────────────────────────────────────────
@@ -703,6 +734,14 @@ export class ScriptureTooltip {
 
     // ── Click ───────────────────────────────────────────────────────────
     makeKeyboardClickable(card);
+    // Long-press: put this word and its address into the note at the cursor.
+    onLongPress(card, () => {
+      const ed = this._lastEditor;
+      if (!ed || !this.currentRef) return;
+      clearCachedCursorOffset(); // insert at the cursor, not inside the hovered reference
+      const source = word.language === "greek" && OT_BOOKS.has(this.currentRef.book) ? "LXX" : undefined;
+      void embedWord(ed, word, this.currentRef, source);
+    });
     card.addEventListener("click", (e) => {
       e.stopPropagation();
       if (!word.strongsNum) return;
@@ -855,7 +894,7 @@ export class ScriptureTooltip {
       }
       // Append below the grammar box (setting textContent here used to erase it), in the card's
       // own dark text: plain text inherited the theme's light colour, unreadable on the pale card.
-      buildSimpleDom(simple.createDiv(), def.definition);
+      buildSimpleDom(simple.createDiv(), def.definition, def.biblical);
       advanced.empty();
       buildAdvancedDefinition(advanced, def.definition, callbacks);
     } else {

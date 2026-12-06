@@ -248,15 +248,15 @@ function cleanForSimple(raw: string): string {
 // ── Simple mode ───────────────────────────────────────────────────────────────
 
 /** Plain-text version — used for search-results preview (sets textContent). */
-export function buildSimpleDefinition(raw: string): string {
-  const points = extractSimplePoints(raw);
+export function buildSimpleDefinition(raw: string, biblical?: string): string {
+  const points = extractSimplePoints(raw, biblical);
   return points.length ? points.join("; ") : raw.slice(0, 100).replace(/<[^>]+>/g, "").trim();
 }
 
 /** DOM version — used in definition drawer. */
-export function buildSimpleDom(container: HTMLElement, raw: string): void {
+export function buildSimpleDom(container: HTMLElement, raw: string, biblical?: string): void {
   container.empty();
-  const points = extractSimplePoints(raw);
+  const points = extractSimplePoints(raw, biblical);
 
   if (!points.length) {
     const fallback = document.createElement("span");
@@ -282,6 +282,7 @@ export function buildSimpleDom(container: HTMLElement, raw: string): void {
 
     container.appendChild(row);
   }
+  renderWordNote(container, raw);
 }
 
 /**
@@ -302,11 +303,78 @@ function lsjMeanings(raw: string, max = 6): string[] {
   return out;
 }
 
-function extractSimplePoints(raw: string): string[] {
+/**
+ * Simple-view meanings for particular words, set by the project owner from a study of the word's
+ * usage. Keyed by the LSJ headword with its hyphens removed. Every other word keeps LSJ's own order.
+ *   first: meanings moved to the top, in this order. drop: meanings left out of the simple view.
+ * μετανοέω: "change one's mind" leads; "repent" is left out because it is the word being defined
+ * (and carries the later Latin sense of penance). The full LSJ entry is unchanged.
+ */
+interface WordNoteSource { who: string; when: string; work: string; english: string; latin: string }
+interface WordNote { title: string; intro: string; sources: WordNoteSource[]; after?: string }
+interface MeaningOverride { first?: string[]; drop?: string[]; note?: WordNote }
+
+const MEANING_OVERRIDES: Record<string, MeaningOverride> = {
+  "μετανοέω": {
+    first: ["change one's mind"],
+    drop: ["repent", "repent of"],
+    // Citations and translations from the project owner's study, "Metanoia: the complete case" §13.
+    note: {
+      title: "Why “repent” isn't listed",
+      intro: "“Repent” is the word being defined, and it carries the later Latin sense of penance. Two early Latin writers who knew Greek said the Greek word means a change of mind:",
+      sources: [
+        {
+          who: "Tertullian", when: "c. AD 200", work: "Against Marcion 2.24",
+          english: "For in the Greek the word for repentance is formed not from confession of a sin, but from a change of mind.",
+          latin: "Nam et in Graeco sono paenitentiae nomen non ex delicti confessione, sed ex animi demutatione compositum est.",
+        },
+        {
+          who: "Lactantius", when: "c. AD 300", work: "Divine Institutes 6.24",
+          english: "For whoever regrets his deed understands his former error; and therefore the Greeks speak better and more expressively of metanoia, which we in Latin can call resipiscentia, coming to one's senses.",
+          latin: "quem enim facti sui paenitet, errorem suum pristinum intellegit, ideoque Graeci melius et significantius μετάνοιαν dicunt quam nos Latine possumus resipiscentiam dicere.",
+        },
+      ],
+      after: "Penance came in through the Latin: Jerome's Vulgate (late 4th century AD) rendered the command “paenitentiam agite”, “do penance” (Matt 3:2).",
+    },
+  },
+};
+
+function overrideFor(raw: string): MeaningOverride | undefined {
+  const head = /<b>\s*([^<]+?)\s*<\/b>/.exec(raw)?.[1].replace(/[-\s]/g, "").normalize("NFC");
+  return head ? MEANING_OVERRIDES[head] : undefined;
+}
+
+/** The sourced note for an overridden word, shown under its meanings in both views. */
+function renderWordNote(container: HTMLElement, raw: string): void {
+  const note = overrideFor(raw)?.note;
+  if (!note) return;
+  const box = container.createDiv({ cls: "ss-word-note" });
+  box.createDiv({ cls: "ss-word-note-title", text: note.title });
+  box.createDiv({ cls: "ss-word-note-intro", text: note.intro });
+  for (const src of note.sources) {
+    const q = box.createDiv({ cls: "ss-word-note-source" });
+    q.createDiv({ cls: "ss-word-note-quote", text: `“${src.english}”` });
+    q.createDiv({ cls: "ss-word-note-latin", text: src.latin });
+    q.createDiv({ cls: "ss-word-note-cite", text: `${src.who}, ${src.work} (${src.when})` });
+  }
+  if (note.after) box.createDiv({ cls: "ss-word-note-after", text: note.after });
+}
+
+function applyMeaningOverride(raw: string, meanings: string[]): string[] {
+  const rule = overrideFor(raw);
+  if (!rule) return meanings;
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  const kept = meanings.filter(m => !(rule.drop ?? []).some(d => same(d, m)));
+  const lead = (rule.first ?? []).map(f => kept.find(m => same(m, f))).filter((m): m is string => !!m);
+  return [...lead, ...kept.filter(m => !lead.includes(m))];
+}
+
+function extractSimplePoints(raw: string, biblical?: string): string[] {
   // LSJ entries open with dialect forms and source dates; the simple view shows their meanings.
   if (isLsjEntry(raw)) {
-    const meanings = lsjMeanings(raw, 5);
+    const meanings = applyMeaningOverride(raw, lsjMeanings(raw, 12)).slice(0, 5);
     if (meanings.length) return meanings;
+    if (biblical) return extractSimplePoints(biblical);
   }
   const cleaned = cleanForSimple(raw);
   return isGreekEntry(raw) ? extractGreekSimple(cleaned) : extractHebrewSimple(cleaned);
@@ -517,6 +585,8 @@ function buildLsjAdvanced(container: HTMLElement, raw: string): void {
   } else {
     summary.remove();
   }
+
+  renderWordNote(wrap, raw);
 
   if (senses.length > LSJ_SENSES_SHOWN) {
     senses.slice(LSJ_SENSES_SHOWN).forEach(s => s.addClass("is-hidden"));

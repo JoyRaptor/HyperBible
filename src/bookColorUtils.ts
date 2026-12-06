@@ -1,5 +1,5 @@
 /**
- * bookColorUtils.ts — Centralized book-color system for ScriptureScribe
+ * bookColorUtils.ts — Centralized book-color system for Hyperbible
  *
  * Single source of truth for:
  *  - BOOK_GENRE_COLOR map (moved from bibleMode.ts)

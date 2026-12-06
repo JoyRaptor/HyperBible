@@ -22,7 +22,7 @@ import { renderPassage } from "./textFormatting";
 import { App, MarkdownView, setTooltip } from "obsidian";
 import { BIBLE_BOOKS, BookMeta } from "./bibleData";
 import { getKJVData, getFormattedKJV } from "./fetcher";
-import { ScriptureScribeSettings, translationInfo } from "./settings";
+import { HyperbibleSettings, translationInfo } from "./settings";
 import { getIcon } from "./iconRegistry";
 import {
   getNotePathsForVerse,
@@ -81,7 +81,7 @@ function ripple(btn: HTMLElement, color: string = "#534AB7"): void {
 export class BibleModeView {
   private app: App;
   private root: HTMLElement;
-  settings: ScriptureScribeSettings;
+  settings: HyperbibleSettings;
 
   private pos: BiblePosition = { bookId: 1, chapter: 1 };
 
@@ -133,7 +133,7 @@ export class BibleModeView {
   /** Callback injected by readingPanel to be notified when the book/palette changes */
   onPaletteChange: ((P: string, PL: string, PM: string, PD: string) => void) | null = null;
 
-  constructor(app: App, root: HTMLElement, settings: ScriptureScribeSettings) {
+  constructor(app: App, root: HTMLElement, settings: HyperbibleSettings) {
     this.app = app;
     this.root = root;
     this.settings = settings;
@@ -521,6 +521,10 @@ export class BibleModeView {
 
   private wireSwipe(): void {
     const el = this.carouselWrap;
+    // Obsidian mobile treats a right swipe anywhere in a drawer as "close the drawer" unless the touch
+    // starts inside an element marked data-ignore-swipe. The reading area swipes chapters both ways;
+    // the header and navigator outside it still close the drawer as usual.
+    el.dataset.ignoreSwipe = "true";
 
     // ── Pointer events — mouse/pen only, never touch ─────────────────────
     el.addEventListener("pointerdown", (e: PointerEvent) => {

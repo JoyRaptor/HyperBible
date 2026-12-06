@@ -13,7 +13,7 @@ export type CitationFormat = "apa" | "chicago" | "turabian" | "mla" | "plain";
 export type VOTDAlgorithm = "deterministic" | "random";
 export type MorphUIMode = "simple" | "advanced";
 
-export interface ScriptureScribeSettings {
+export interface HyperbibleSettings {
   primaryTranslation: string;
   offlineFallback: boolean;
   favoriteTranslations: string[];
@@ -115,7 +115,7 @@ export interface ScriptureScribeSettings {
   };
 }
 
-export const DEFAULT_SETTINGS: ScriptureScribeSettings = {
+export const DEFAULT_SETTINGS: HyperbibleSettings = {
   primaryTranslation: "KJV",
   offlineFallback: true,
   favoriteTranslations: ["KJV", "LXX", "ESV", "NIV", "NASB", "NKJV"],
@@ -193,7 +193,7 @@ export const VERSION_CODES: Record<string, string> = {
 };
 
 /**
- * Translations ScriptureScribe can actually show. KJV and LXX ship with the plugin; the rest are
+ * Translations Hyperbible can actually show. KJV and LXX ship with the plugin; the rest are
  * public-domain texts fetched from bible-api.com (free, no key, 15 requests per 30 s). Nothing is
  * ever substituted: if a text can't load, the reader says so and shows the KJV labelled as KJV.
  */

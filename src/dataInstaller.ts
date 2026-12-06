@@ -10,7 +10,7 @@ import { Unzip, UnzipInflate } from "fflate";
  * so nothing is downloaded for them.
  */
 export const DATA_VERSION = "1.0.0";
-export const DATA_URL = `https://github.com/JoyRaptor/ScriptureScribe/releases/download/${DATA_VERSION}/scripture-scribe.zip`;
+export const DATA_URL = `https://github.com/JoyRaptor/Hyperbible/releases/download/${DATA_VERSION}/scripture-scribe.zip`;
 export const DATA_SIZE_MB = 78;
 
 const MARKER = "data-version.txt";

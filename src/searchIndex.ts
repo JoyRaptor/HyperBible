@@ -195,11 +195,11 @@ async function buildIndex(
 
   indexReady = true;
   console.debug(
-    `ScriptureScribe: search index built — ${strongsIndex.size} Strong's entries,` +
+    `Hyperbible: search index built — ${strongsIndex.size} Strong's entries,` +
     ` ${morphIndex.size} morph patterns`
   );
   if (morphIndex.size === 0) {
-    console.warn("ScriptureScribe: No morphology data found in interlinear files. Morph search (Ω) will return 0 results. Check your strongs-greek.json for 'm' fields.");
+    console.warn("Hyperbible: No morphology data found in interlinear files. Morph search (Ω) will return 0 results. Check your strongs-greek.json for 'm' fields.");
   }
 }
 

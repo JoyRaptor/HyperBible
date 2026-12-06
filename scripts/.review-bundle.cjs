@@ -481,12 +481,14 @@ __export(stdin_exports, {
   clearDataLoader: () => clearDataLoader,
   clearScriptureCache: () => clearScriptureCache,
   configureDataLoader: () => configureDataLoader,
+  configureEmbedEngine: () => configureEmbedEngine,
   configureSearchLoader: () => configureSearchLoader,
   continuesAcrossBlank: () => continuesAcrossBlank,
   embedAllRefs: () => embedAllRefs,
   embedAtCursor: () => embedAtCursor,
   embedInterlinear: () => embedInterlinear,
   embedSingleRef: () => embedSingleRef,
+  embedWord: () => embedWord,
   ensureData: () => ensureData,
   ensureKJVData: () => ensureKJVData,
   ensureSearchIndex: () => ensureSearchIndex,
@@ -527,6 +529,7 @@ __export(stdin_exports, {
   setVaultHighlightSettings: () => setVaultHighlightSettings,
   setVersificationData: () => setVersificationData,
   sourceLabel: () => sourceLabel,
+  startsWithVerseMarker: () => startsWithVerseMarker,
   stopVaultIndex: () => stopVaultIndex,
   translationInfo: () => translationInfo,
   updateVaultIndexForFile: () => updateVaultIndexForFile,
@@ -692,11 +695,19 @@ for (const [code, book] of Object.entries({
 var bookPattern = [...names.keys()].sort((a, b) => b.length - a.length).map((n) => escapeRE(n).replace(/\s+/g, "[ \\t]+")).join("|");
 var primaryRE = new RegExp(`\\b(${bookPattern})\\.?([ \\t]*)${address}`, "gi");
 var continuationRE = new RegExp(`^[ \\t]*;[ \\t]*${address}`, "i");
-var markerRE = new RegExp(`\\b(?:vv?\\.?|ver\\.?|verses?)[ \\t]*(\\d{1,3})(?:[abc]|ff?)?(?:[ \\t]*${DASH}[ \\t]*(\\d{1,3})(?:[abc]|ff?)?)?(?!\\w)`, "g");
+var MARKER = `(?:vv?\\.?|ver\\.?|verses?)[ \\t]*(\\d{1,3})(?:[abc]|ff?)?(?:[ \\t]*${DASH}[ \\t]*(\\d{1,3})(?:[abc]|ff?)?)?(?!\\w)`;
+var markerRE = new RegExp(`\\b${MARKER}`, "gi");
+var MARKER_LINE = new RegExp(`^[ \\t]*(?:>[ \\t]*)*(?:(?:[-*+]|\\d+[.)])[ \\t]+)?${MARKER}`, "i");
+function startsWithVerseMarker(line) {
+  return MARKER_LINE.test(line);
+}
 var LIST_ITEM = "[ \\t]*(?:[-*+]|\\d+[.)])[ \\t]";
 var LIST_AFTER_COLON = new RegExp(`^[^\\n]*:[ \\t]*\\r?\\n[ \\t]*\\r?\\n(?:${LIST_ITEM}[^\\n]*\\r?\\n)*${LIST_ITEM}[^\\n]*$`);
 function continuesAcrossBlank(above, below) {
-  return /:[ \t]*$/.test(above) && new RegExp(`^${LIST_ITEM}`).test(below);
+  return startsWithVerseMarker(below) || /:[ \t]*$/.test(above) && new RegExp(`^${LIST_ITEM}`).test(below);
+}
+function markerParagraphs(gap, marker) {
+  return (gap + marker).split(/\r?\n[ \t]*\r?\n(?:[ \t]*\r?\n)*/).slice(1).every(startsWithVerseMarker);
 }
 function maskMarkdown(text) {
   const blank = (s) => s.replace(/[^\r\n]/g, " ");
@@ -794,7 +805,7 @@ function parseScriptureRefs(text, translation = "KJV") {
     const anchorLine = scan.slice(scan.lastIndexOf("\n", anchor.start) + 1, anchor.start);
     if (/(?:^|\n)[ \t]*#{1,6}[ \t]/.test(gap) || /\n/.test(gap) && /^\s*#{1,6}\s/.test(anchorLine))
       continue;
-    if (/\n[ \t]*\r?\n/.test(gap) && !LIST_AFTER_COLON.test(gap))
+    if (/\n[ \t]*\r?\n/.test(gap) && !LIST_AFTER_COLON.test(gap) && !markerParagraphs(gap, m[0]))
       continue;
     const ref = {
       book: anchor.book,
@@ -861,6 +872,8 @@ var Notice = class {
 };
 var TFile = class {
 };
+var MarkdownView = class {
+};
 
 // src/dataLoader.ts
 var directory = "";
@@ -885,7 +898,7 @@ function ensureData(file, setter) {
       setter(JSON.parse(raw));
   }).catch((error) => {
     pending.delete(file);
-    console.warn(`ScriptureScribe: could not load ${file}`, error);
+    console.warn(`Hyperbible: could not load ${file}`, error);
   });
   pending.set(file, task);
   return task;
@@ -1158,7 +1171,7 @@ function ensureVectorsDecoded() {
     out[i] = lut[f16[i]];
   verseVectors = out;
   verseVectorsF16 = null;
-  console.debug(`ScriptureScribe: decoded ${out.length / dims} verse vectors (${dims}d float16\u2192f32)`);
+  console.debug(`Hyperbible: decoded ${out.length / dims} verse vectors (${dims}d float16\u2192f32)`);
 }
 async function loadVerseVectors(app, pluginDir) {
   if (verseVectors || verseVectorsF16)
@@ -1166,7 +1179,7 @@ async function loadVerseVectors(app, pluginDir) {
   try {
     const binPath = `${pluginDir}/verse-vectors.bin`;
     if (!await app.vault.adapter.exists(binPath)) {
-      console.warn("ScriptureScribe: verse-vectors.bin not found \u2014 semantic search falls back to TF-IDF.");
+      console.warn("Hyperbible: verse-vectors.bin not found \u2014 semantic search falls back to TF-IDF.");
       return;
     }
     const buf = await app.vault.adapter.readBinary(binPath);
@@ -1178,9 +1191,9 @@ async function loadVerseVectors(app, pluginDir) {
     verseRefs = rawRefs.map(normalizeVerseRef);
     const vectorStart = 12 + refsLen;
     verseVectorsF16 = new Uint16Array(buf.slice(vectorStart));
-    console.debug(`ScriptureScribe: loaded ${verseCount2} verse vector refs (${dims}d, decode deferred)`);
+    console.debug(`Hyperbible: loaded ${verseCount2} verse vector refs (${dims}d, decode deferred)`);
   } catch (e) {
-    console.warn("ScriptureScribe: verse vector load failed", e);
+    console.warn("Hyperbible: verse vector load failed", e);
   }
 }
 async function vectorSearch(query, topK) {
@@ -1210,7 +1223,7 @@ async function vectorSearch(query, topK) {
       source: "Vector"
     }));
   } catch (e) {
-    console.warn("ScriptureScribe: vector search error", e);
+    console.warn("Hyperbible: vector search error", e);
     return null;
   }
 }
@@ -1230,7 +1243,7 @@ async function trySmartConnectionsPipeline(app) {
     ).toLowerCase();
     if (!modelId.includes("minilm-l6")) {
       console.debug(
-        `ScriptureScribe: Smart Connections model "${modelId || "unknown"}" is not all-MiniLM-L6-v2 \u2014 bridge skipped so cosine scores stay valid.`
+        `Hyperbible: Smart Connections model "${modelId || "unknown"}" is not all-MiniLM-L6-v2 \u2014 bridge skipped so cosine scores stay valid.`
       );
       return false;
     }
@@ -1240,7 +1253,7 @@ async function trySmartConnectionsPipeline(app) {
       return false;
     if ((verseVectors || verseVectorsF16) && testArr.length !== dims) {
       console.debug(
-        `ScriptureScribe: Smart Connections model (${testArr.length}d) \u2260 verse-vectors.bin (${dims}d). Cosine search disabled; TF-IDF active.`
+        `Hyperbible: Smart Connections model (${testArr.length}d) \u2260 verse-vectors.bin (${dims}d). Cosine search disabled; TF-IDF active.`
       );
       verseVectors = null;
       verseVectorsF16 = null;
@@ -1250,10 +1263,10 @@ async function trySmartConnectionsPipeline(app) {
       return v instanceof Float32Array ? v : new Float32Array(v);
     };
     pipelineSource = "smart-connections";
-    console.debug("ScriptureScribe: using Smart Connections embedding model for semantic search");
+    console.debug("Hyperbible: using Smart Connections embedding model for semantic search");
     return true;
   } catch (e) {
-    console.debug("ScriptureScribe: Smart Connections bridge failed \u2014", e.message);
+    console.debug("Hyperbible: Smart Connections bridge failed \u2014", e.message);
     return false;
   }
 }
@@ -1271,11 +1284,11 @@ async function tryXenovaPipeline() {
       return out.data;
     };
     pipelineSource = "xenova";
-    console.debug("ScriptureScribe: Xenova/transformers embedding model loaded");
+    console.debug("Hyperbible: Xenova/transformers embedding model loaded");
     return true;
   } catch (e) {
     console.debug(
-      "ScriptureScribe: Xenova/transformers unavailable (V4-patch) \u2014",
+      "Hyperbible: Xenova/transformers unavailable (V4-patch) \u2014",
       e.message
     );
     return false;
@@ -1292,7 +1305,7 @@ async function loadEmbeddingPipeline(app) {
   if (await tryXenovaPipeline())
     return;
   pipelineSource = "none";
-  console.debug("ScriptureScribe: no embedding runtime available \u2014 TF-IDF active for concept search.");
+  console.debug("Hyperbible: no embedding runtime available \u2014 TF-IDF active for concept search.");
 }
 function setVerseRefs(refs) {
   if ((!verseRefs || verseRefs.length === 0) && refs.length > 0)
@@ -2501,10 +2514,10 @@ async function buildIndex(greek, hebrew, lxx) {
   await addStore(lxx);
   indexReady = true;
   console.debug(
-    `ScriptureScribe: search index built \u2014 ${strongsIndex.size} Strong's entries, ${morphIndex.size} morph patterns`
+    `Hyperbible: search index built \u2014 ${strongsIndex.size} Strong's entries, ${morphIndex.size} morph patterns`
   );
   if (morphIndex.size === 0) {
-    console.warn("ScriptureScribe: No morphology data found in interlinear files. Morph search (\u03A9) will return 0 results. Check your strongs-greek.json for 'm' fields.");
+    console.warn("Hyperbible: No morphology data found in interlinear files. Morph search (\u03A9) will return 0 results. Check your strongs-greek.json for 'm' fields.");
   }
 }
 function isIndexBuilt() {
@@ -3249,6 +3262,43 @@ async function getScripture(ref, settings) {
 // src/embedEngine.ts
 var _activeEmbedStyle = null;
 var _cachedCursorOffset = null;
+var _app = null;
+function configureEmbedEngine(app) {
+  _app = app;
+}
+function viewFor(editor) {
+  if (!_app)
+    return null;
+  for (const leaf of _app.workspace.getLeavesOfType("markdown")) {
+    if (leaf.view instanceof MarkdownView && leaf.view.editor === editor)
+      return leaf.view;
+  }
+  return null;
+}
+async function prepareEditor(editor) {
+  const view = viewFor(editor);
+  if (view && view.getMode() === "preview") {
+    await view.setState({ ...view.getState(), mode: "source" }, { history: false });
+  }
+}
+function revealInsert(editor, from, to, what) {
+  const view = viewFor(editor);
+  try {
+    editor.setCursor(to);
+    editor.scrollIntoView?.({ from, to }, true);
+    if (view && _app)
+      _app.workspace.setActiveLeaf(view.leaf, { focus: true });
+    editor.focus?.();
+  } catch (error) {
+    console.debug("Hyperbible: could not scroll to the insert", error);
+  }
+  const where = view?.file ? ` into \u201C${view.file.basename}\u201D, line ${from.line + 1}` : "";
+  new Notice(`Hyperbible: ${what} inserted${where}.`);
+}
+function endOf(editor, from, text) {
+  const lines = text.split("\n");
+  return lines.length === 1 ? { line: from.line, ch: from.ch + text.length } : { line: from.line + lines.length - 1, ch: lines[lines.length - 1].length };
+}
 function setCachedCursorOffset(offset) {
   _cachedCursorOffset = offset;
 }
@@ -3313,24 +3363,30 @@ async function embedInterlinear(editor, ref, settings) {
     await embedSingleRef(editor, ref, settings.embedding.defaultStyle, settings);
     return;
   }
+  await prepareEditor(editor);
   const table = buildInterlinearTable(ref, active.words);
+  const block = "\n\n" + table + "\n";
+  let start;
   const content = editor.getValue();
   const occurrence = findOccurrence(content, ref);
   const pos = occurrence?.start ?? -1;
   if (pos !== -1) {
     const from = editor.offsetToPos(pos);
     const to = editor.offsetToPos(occurrence.end);
-    editor.replaceRange("\n\n" + table + "\n", from, to);
+    editor.replaceRange(block, from, to);
+    start = from;
   } else {
     const cursor = _cachedCursorOffset !== null ? editor.offsetToPos(_cachedCursorOffset) : editor.getCursor();
-    editor.replaceRange("\n\n" + table + "\n", cursor);
+    editor.replaceRange(block, cursor);
+    start = cursor;
   }
   clearCachedCursorOffset();
-  new Notice(`ScriptureScribe: Interlinear table for ${refToString(ref)} embedded.`);
+  revealInsert(editor, start, endOf(editor, start, block), `Interlinear table for ${refToString(ref)}`);
 }
 async function embedAtCursor(editor, ref, style, settings) {
   withVersion = settings.embedding?.includeVersionBadge !== false;
   const verse = await getScripture(ref, settings);
+  await prepareEditor(editor);
   const cursor = _cachedCursorOffset !== null ? editor.offsetToPos(_cachedCursorOffset) : editor.getCursor();
   const lineText = editor.getLine(cursor.line) ?? "";
   const beforeCursor = lineText.slice(0, cursor.ch);
@@ -3365,18 +3421,18 @@ ${footnote}`, endPos);
     line: cursor.line + linesAdded,
     ch: linesAdded > 0 ? lastLineLength : cursor.ch + lastLineLength
   };
-  editor.setCursor(newCursor);
   clearCachedCursorOffset();
-  new Notice(`ScriptureScribe: Embedded ${refToString(ref)}.`);
+  revealInsert(editor, cursor, newCursor, refToString(ref));
 }
 async function embedSingleRef(editor, ref, style, settings) {
   withVersion = settings.embedding?.includeVersionBadge !== false;
   const verse = await getScripture(ref, settings);
+  await prepareEditor(editor);
   const content = editor.getValue();
   const occurrence = findOccurrence(content, ref);
   const pos = occurrence?.start ?? -1;
   if (pos === -1) {
-    new Notice("ScriptureScribe: Could not locate reference in document.");
+    new Notice("Hyperbible: Could not locate reference in document.");
     clearCachedCursorOffset();
     return;
   }
@@ -3408,13 +3464,27 @@ ${footnote}`, endPos);
   }
   editor.replaceRange(replacement, from, to);
   clearCachedCursorOffset();
+  revealInsert(editor, from, endOf(editor, from, replacement), refToString(ref));
+}
+async function embedWord(editor, word, ref, source) {
+  await prepareEditor(editor);
+  const strongs = (word.strongsNum ?? "").replace(/^([GH])0+(\d)/, "$1$2");
+  const details = [word.transliteration, strongs].filter(Boolean).join(", ");
+  const original = word.original.replace(/[,.;:·]+$/, "");
+  const text = `${original}${details ? ` (${details})` : ""} \u2014 ${refToString(ref)}${source ? ` ${source}` : ""}`;
+  const cursor = _cachedCursorOffset !== null ? editor.offsetToPos(_cachedCursorOffset) : editor.getCursor();
+  const before = editor.getLine(cursor.line).slice(0, cursor.ch);
+  const inserted = (before.length && !/\s$/.test(before) ? " " : "") + text;
+  editor.replaceRange(inserted, cursor);
+  clearCachedCursorOffset();
+  revealInsert(editor, cursor, endOf(editor, cursor, inserted), `${original}${strongs ? ` (${strongs})` : ""}`);
 }
 async function embedAllRefs(editor, style, settings, onProgress) {
   withVersion = settings.embedding?.includeVersionBadge !== false;
   const content = editor.getValue();
   const refs = parseScriptureRefs(content);
   if (refs.length === 0) {
-    new Notice("ScriptureScribe: No scripture references found in this document.");
+    new Notice("Hyperbible: No scripture references found in this document.");
     return;
   }
   const replacements = [];
@@ -3457,11 +3527,11 @@ async function embedAllRefs(editor, style, settings, onProgress) {
     updated += "\n\n" + footnotes.join("\n");
   }
   if (editor.getValue() !== content) {
-    new Notice("ScriptureScribe: the note changed while passages loaded. Run Embed All again.");
+    new Notice("Hyperbible: the note changed while passages loaded. Run Embed All again.");
     return;
   }
   editor.setValue(updated);
-  new Notice(`ScriptureScribe: Embedded ${refs.length} reference${refs.length === 1 ? "" : "s"}.`);
+  new Notice(`Hyperbible: Embedded ${refs.length} reference${refs.length === 1 ? "" : "s"}.`);
 }
 
 // src/vaultIndex.ts
@@ -3584,7 +3654,7 @@ async function saveCache() {
   try {
     await cacheVault.adapter.write(cachePath, JSON.stringify({ version: 5, files }));
   } catch (error) {
-    console.warn("ScriptureScribe: could not persist vault index", error);
+    console.warn("Hyperbible: could not persist vault index", error);
   }
 }
 function scheduleCacheSave() {
@@ -3775,7 +3845,7 @@ async function buildVaultIndex(vault, exclusions = [], onProgress, pluginDir = "
   for (const cb of cbs)
     cb();
   console.debug(
-    `ScriptureScribe: vault index ready \u2014 ${_index.size} unique verses cited across ${total} notes`
+    `Hyperbible: vault index ready \u2014 ${_index.size} unique verses cited across ${total} notes`
   );
   return _index;
 }
@@ -3812,12 +3882,14 @@ function removeVaultIndexFile(filePath) {
   clearDataLoader,
   clearScriptureCache,
   configureDataLoader,
+  configureEmbedEngine,
   configureSearchLoader,
   continuesAcrossBlank,
   embedAllRefs,
   embedAtCursor,
   embedInterlinear,
   embedSingleRef,
+  embedWord,
   ensureData,
   ensureKJVData,
   ensureSearchIndex,
@@ -3858,6 +3930,7 @@ function removeVaultIndexFile(filePath) {
   setVaultHighlightSettings,
   setVersificationData,
   sourceLabel,
+  startsWithVerseMarker,
   stopVaultIndex,
   translationInfo,
   updateVaultIndexForFile,

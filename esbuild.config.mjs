@@ -14,7 +14,7 @@ if (!fs.existsSync(wasmGz)) {
 }
 
 await esbuild.build({
-  banner: { js: "/* ScriptureScribe Obsidian Plugin */" },
+  banner: { js: "/* Hyperbible Obsidian Plugin */" },
   entryPoints: ["src/main.ts"],
   bundle: true,
   external: [

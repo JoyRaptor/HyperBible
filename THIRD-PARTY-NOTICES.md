@@ -1,6 +1,6 @@
 # Third-party notices
 
-ScriptureScribe's own code is MIT-licensed (see `LICENSE`). The Bible texts, lexicons and other data it ships come from the projects below, and each keeps its own license. Every one of them allows free redistribution; the table says what each asks in return.
+Hyperbible's own code is MIT-licensed (see `LICENSE`). The Bible texts, lexicons and other data it ships come from the projects below, and each keeps its own license. Every one of them allows free redistribution; the table says what each asks in return.
 
 | Plugin files | What it is | Source | License |
 |---|---|---|---|
@@ -14,7 +14,7 @@ ScriptureScribe's own code is MIT-licensed (see `LICENSE`). The Bible texts, lex
 | `versification-mapping.json` | English ↔ Greek verse numbering | STEPBible TVTMS | CC BY 4.0 |
 | `swete-lxx.json`, `lxx-books/`, `strongs-lxx.json`, `search-data/lxx.json` | Septuagint (Swete) with transliteration, glosses and Strong's numbers | Greek text and SBL transliterations from [eliranwong/LXX-Swete-1930](https://github.com/eliranwong/LXX-Swete-1930) (Swete's text is public domain); glosses and Strong's numbers from STEPBible TBESG and TIPNR | Data files: [GPL-3.0](LICENSES/GPL-3.0.txt) (from LXX-Swete-1930), with CC BY 4.0 STEPBible tagging |
 | `cross-refs.json` | Cross-references | [OpenBible.info](https://www.openbible.info/labs/cross-references/) | [CC BY](https://creativecommons.org/licenses/by/4.0/) |
-| `verse-vectors.bin` | Meaning-search index of the KJV | Computed by ScriptureScribe with the [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) model | Model: Apache-2.0 |
+| `verse-vectors.bin` | Meaning-search index of the KJV | Computed by Hyperbible with the [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) model | Model: Apache-2.0 |
 | `semantic-runtime.js` | Meaning-search engine | Bundles [Transformers.js](https://github.com/xenova/transformers.js) 2.17 (Apache-2.0) and [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.18 (MIT) | [Apache-2.0](LICENSES/Apache-2.0.txt), MIT |
 
 ## Attribution
@@ -23,7 +23,7 @@ Data created by [STEPBible.org](https://www.stepbible.org) based on work at Tynd
 
 ## Changes made
 
-ScriptureScribe reshapes this data for fast lookup in Obsidian. It splits files per book and per lexicon entry, converts book names and verse keys to one format, adds the KJV's supplied-word italics, fills 2,083 Hebrew display verses from TAHOT, and adds 44 1 Enoch verses from Charles. [DATA-SOURCES.md](DATA-SOURCES.md) has the details. None of the source wording was rewritten.
+Hyperbible reshapes this data for fast lookup in Obsidian. It splits files per book and per lexicon entry, converts book names and verse keys to one format, adds the KJV's supplied-word italics, fills 2,083 Hebrew display verses from TAHOT, and adds 44 1 Enoch verses from Charles. [DATA-SOURCES.md](DATA-SOURCES.md) has the details. None of the source wording was rewritten.
 
 ## The GPL-licensed Septuagint files
 
@@ -35,4 +35,4 @@ The study notes are © JoyRaptor and included for demonstration. The *Royal Velv
 
 ## Not included
 
-The repository's `LXX/` folder once held a CCAT/Rahlfs Septuagint SWORD module, which is licensed for non-commercial use only. ScriptureScribe never used it, and it is not in the current repository or in any download.
+The repository's `LXX/` folder once held a CCAT/Rahlfs Septuagint SWORD module, which is licensed for non-commercial use only. Hyperbible never used it, and it is not in the current repository or in any download.

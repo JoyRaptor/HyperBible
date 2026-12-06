@@ -1,7 +1,7 @@
-import { App, Editor, Notice } from "obsidian";
+import { App, Editor, MarkdownView, Notice, type EditorPosition } from "obsidian";
 import { ScriptureRef, parseScriptureRefs, refToString } from "./parser";
 import { getScripture, VerseResult } from "./fetcher";
-import { ScriptureScribeSettings, VERSION_CODES } from "./settings";
+import { HyperbibleSettings, VERSION_CODES } from "./settings";
 import type { EmbedStyle } from "./settings";
 
 // ── Global embed style singleton ──────────────────────────────────────────────
@@ -10,6 +10,55 @@ import type { EmbedStyle } from "./settings";
 // reflected everywhere immediately within the session.
 let _activeEmbedStyle: EmbedStyle | null = null;
 let _cachedCursorOffset: number | null = null;
+let _app: App | null = null;
+
+/** Lets inserts find the note they write into, so they can show it (set once by the plugin). */
+export function configureEmbedEngine(app: App): void { _app = app; }
+
+function viewFor(editor: Editor): MarkdownView | null {
+  if (!_app) return null;
+  for (const leaf of _app.workspace.getLeavesOfType("markdown")) {
+    if (leaf.view instanceof MarkdownView && leaf.view.editor === editor) return leaf.view;
+  }
+  return null;
+}
+
+/**
+ * Before inserting: a note in reading mode is switched to editing, so the insert can be seen.
+ * (Before, an insert into a note in reading mode reported success with nothing visible.)
+ */
+async function prepareEditor(editor: Editor): Promise<void> {
+  const view = viewFor(editor);
+  if (view && view.getMode() === "preview") {
+    await view.setState({ ...view.getState(), mode: "source" }, { history: false });
+  }
+}
+
+/**
+ * After inserting: scroll the note to the new text, put the cursor after it, and say where it went.
+ * Showing the insert must never undo it, so each step is skipped if the editor can't do it.
+ */
+function revealInsert(editor: Editor, from: EditorPosition, to: EditorPosition, what: string): void {
+  const view = viewFor(editor);
+  try {
+    editor.setCursor(to);
+    editor.scrollIntoView?.({ from, to }, true);
+    if (view && _app) _app.workspace.setActiveLeaf(view.leaf, { focus: true });
+    editor.focus?.();
+  } catch (error) {
+    console.debug("Hyperbible: could not scroll to the insert", error);
+  }
+  const where = view?.file ? ` into “${view.file.basename}”, line ${from.line + 1}` : "";
+  new Notice(`Hyperbible: ${what} inserted${where}.`);
+}
+
+/** Position after `text` inserted at `from`. */
+function endOf(editor: Editor, from: EditorPosition, text: string): EditorPosition {
+  const lines = text.split("\n");
+  return lines.length === 1
+    ? { line: from.line, ch: from.ch + text.length }
+    : { line: from.line + lines.length - 1, ch: lines[lines.length - 1].length };
+}
 
 export function setCachedCursorOffset(offset: number | null): void {
   _cachedCursorOffset = offset;
@@ -20,7 +69,7 @@ export function clearCachedCursorOffset(): void {
 }
 
 /** Returns the last-used embed style, defaulting to settings if none set yet. */
-export function getGlobalEmbedStyle(settings: ScriptureScribeSettings): EmbedStyle {
+export function getGlobalEmbedStyle(settings: HyperbibleSettings): EmbedStyle {
   return _activeEmbedStyle ?? settings.embedding.defaultStyle;
 }
 
@@ -30,7 +79,7 @@ export function getGlobalEmbedStyle(settings: ScriptureScribeSettings): EmbedSty
  */
 export function setGlobalEmbedStyle(
   style: EmbedStyle,
-  settings: ScriptureScribeSettings,
+  settings: HyperbibleSettings,
   save: () => Promise<void>
 ): void {
   _activeEmbedStyle = style;
@@ -123,7 +172,7 @@ export function buildInterlinearTable(ref: ScriptureRef, words: InterlinearWord[
 export async function embedInterlinear(
   editor: Editor,
   ref: ScriptureRef,
-  settings: ScriptureScribeSettings
+  settings: HyperbibleSettings
 ): Promise<void> {
   withVersion = settings.embedding?.includeVersionBadge !== false;
   const active = getActiveInterlinear();
@@ -134,7 +183,10 @@ export async function embedInterlinear(
     return;
   }
 
+  await prepareEditor(editor);
   const table = buildInterlinearTable(ref, active.words);
+  const block = "\n\n" + table + "\n";
+  let start: EditorPosition;
 
   // Insert at cursor position; if the ref raw text is found, replace it
   const content = editor.getValue();
@@ -145,17 +197,19 @@ export async function embedInterlinear(
   if (pos !== -1) {
     const from = editor.offsetToPos(pos);
     const to   = editor.offsetToPos(occurrence!.end);
-    editor.replaceRange("\n\n" + table + "\n", from, to);
+    editor.replaceRange(block, from, to);
+    start = from;
   } else {
     // Fallback: insert at cursor
-    const cursor = _cachedCursorOffset !== null 
+    const cursor = _cachedCursorOffset !== null
       ? editor.offsetToPos(_cachedCursorOffset)
       : editor.getCursor();
-    editor.replaceRange("\n\n" + table + "\n", cursor);
+    editor.replaceRange(block, cursor);
+    start = cursor;
   }
 
   clearCachedCursorOffset();
-  new Notice(`ScriptureScribe: Interlinear table for ${refToString(ref)} embedded.`);
+  revealInsert(editor, start, endOf(editor, start, block), `Interlinear table for ${refToString(ref)}`);
 }
 
 // ──────────────────────────────────────
@@ -173,10 +227,11 @@ export async function embedAtCursor(
   editor: Editor,
   ref: ScriptureRef,
   style: EmbedStyle,
-  settings: ScriptureScribeSettings
+  settings: HyperbibleSettings
 ): Promise<void> {
   withVersion = settings.embedding?.includeVersionBadge !== false;
   const verse = await getScripture(ref, settings);
+  await prepareEditor(editor);
 
   const cursor = _cachedCursorOffset !== null
     ? editor.offsetToPos(_cachedCursorOffset)
@@ -224,28 +279,27 @@ export async function embedAtCursor(
     line: cursor.line + linesAdded,
     ch: linesAdded > 0 ? lastLineLength : cursor.ch + lastLineLength,
   };
-  editor.setCursor(newCursor);
-
   clearCachedCursorOffset();
-  new Notice(`ScriptureScribe: Embedded ${refToString(ref)}.`);
+  revealInsert(editor, cursor, newCursor, refToString(ref));
 }
 
 export async function embedSingleRef(
   editor: Editor,
   ref: ScriptureRef,
   style: EmbedStyle,
-  settings: ScriptureScribeSettings
+  settings: HyperbibleSettings
 ): Promise<void> {
   withVersion = settings.embedding?.includeVersionBadge !== false;
   const verse = await getScripture(ref, settings);
 
+  await prepareEditor(editor);
   // Find and replace the raw text in the editor
   const content = editor.getValue();
   
   const occurrence = findOccurrence(content, ref);
   const pos = occurrence?.start ?? -1;
   if (pos === -1) {
-    new Notice("ScriptureScribe: Could not locate reference in document.");
+    new Notice("Hyperbible: Could not locate reference in document.");
     clearCachedCursorOffset();
     return;
   }
@@ -284,6 +338,37 @@ export async function embedSingleRef(
 
   editor.replaceRange(replacement, from, to);
   clearCachedCursorOffset();
+  revealInsert(editor, from, endOf(editor, from, replacement), refToString(ref));
+}
+
+// ──────────────────────────────────────
+// One interlinear word
+// ──────────────────────────────────────
+
+/**
+ * Inserts one interlinear word with its address at the cursor (long-press on a word card):
+ *   μετανοῆσαι (metanoēsai, G3340) — 1 Samuel 15:29 LXX
+ * The Strong's number and the verse address both get Hyperbible's hover cards in the note.
+ * `source` names the text when it isn't the default, e.g. "LXX" for Greek in an Old Testament book.
+ */
+export async function embedWord(
+  editor: Editor,
+  word: { original: string; transliteration?: string; strongsNum?: string },
+  ref: ScriptureRef,
+  source?: string,
+): Promise<void> {
+  await prepareEditor(editor);
+  const strongs = (word.strongsNum ?? "").replace(/^([GH])0+(\d)/, "$1$2");
+  const details = [word.transliteration, strongs].filter(Boolean).join(", ");
+  const original = word.original.replace(/[,.;:·]+$/, "");
+  const text = `${original}${details ? ` (${details})` : ""} — ${refToString(ref)}${source ? ` ${source}` : ""}`;
+
+  const cursor = _cachedCursorOffset !== null ? editor.offsetToPos(_cachedCursorOffset) : editor.getCursor();
+  const before = editor.getLine(cursor.line).slice(0, cursor.ch);
+  const inserted = (before.length && !/\s$/.test(before) ? " " : "") + text;
+  editor.replaceRange(inserted, cursor);
+  clearCachedCursorOffset();
+  revealInsert(editor, cursor, endOf(editor, cursor, inserted), `${original}${strongs ? ` (${strongs})` : ""}`);
 }
 
 // ──────────────────────────────────────
@@ -293,7 +378,7 @@ export async function embedSingleRef(
 export async function embedAllRefs(
   editor: Editor,
   style: EmbedStyle,
-  settings: ScriptureScribeSettings,
+  settings: HyperbibleSettings,
   onProgress?: (current: number, total: number) => void
 ): Promise<void> {
   withVersion = settings.embedding?.includeVersionBadge !== false;
@@ -301,7 +386,7 @@ export async function embedAllRefs(
   const refs = parseScriptureRefs(content);
 
   if (refs.length === 0) {
-    new Notice("ScriptureScribe: No scripture references found in this document.");
+    new Notice("Hyperbible: No scripture references found in this document.");
     return;
   }
 
@@ -356,10 +441,10 @@ export async function embedAllRefs(
   }
 
   if (editor.getValue() !== content) {
-    new Notice("ScriptureScribe: the note changed while passages loaded. Run Embed All again.");
+    new Notice("Hyperbible: the note changed while passages loaded. Run Embed All again.");
     return;
   }
   // Apply as a single transaction (one undo step)
   editor.setValue(updated);
-  new Notice(`ScriptureScribe: Embedded ${refs.length} reference${refs.length === 1 ? "" : "s"}.`);
+  new Notice(`Hyperbible: Embedded ${refs.length} reference${refs.length === 1 ? "" : "s"}.`);
 }

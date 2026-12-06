@@ -21,6 +21,12 @@ export interface StrongsDefinition {
   transliteration: string;
   phonetic: string;
   definition: string;
+  /**
+   * The Bible-focused entry (Abbott-Smith / Strong's), when `definition` is the LSJ entry. LSJ lists
+   * senses in historical order from classical Greek; this one leads with the biblical meaning, so the
+   * simple view uses it.
+   */
+  biblical?: string;
   language: "greek" | "hebrew";
 }
 
@@ -220,7 +226,7 @@ export async function fetchInterlinear(
 
   const cacheKey = `${refToString(ref)}|${language}|${version}`;
   if (INTERLINEAR_CACHE.has(cacheKey)) {
-    console.debug(`ScriptureScribe interlinear: cache hit for "${cacheKey}"`);
+    console.debug(`Hyperbible interlinear: cache hit for "${cacheKey}"`);
     return INTERLINEAR_CACHE.get(cacheKey)!;
   }
 
@@ -232,10 +238,10 @@ export async function fetchInterlinear(
   let lookupRef = ref;
   if (useLXX) {
     lookupRef = mapToSwete(ref);
-    console.debug(`ScriptureScribe: LXX Mapping ${refToString(ref)} -> ${refToString(lookupRef)}`);
+    console.debug(`Hyperbible: LXX Mapping ${refToString(ref)} -> ${refToString(lookupRef)}`);
   }
 
-  console.debug(`ScriptureScribe interlinear: lang=${lang} isLXX=${isLXX} hasData=${hasData} ref="${refToString(lookupRef)}"`);
+  console.debug(`Hyperbible interlinear: lang=${lang} isLXX=${isLXX} hasData=${hasData} ref="${refToString(lookupRef)}"`);
   if (hasData) {
     const words = lookupOffline(lookupRef, store, lang);
     if (words.length > 0 && words[0].original !== "—") {
@@ -272,7 +278,7 @@ export async function fetchInterlinear(
       return allWords;
     }
   } catch (e) {
-    console.warn("ScriptureScribe: online interlinear fetch failed", e);
+    console.warn("Hyperbible: online interlinear fetch failed", e);
   }
 
   // ── 3. Built-in samples ───────────────────────────────────────────────────
@@ -312,7 +318,7 @@ function lookupOffline(
     const compact = store[key];
     if (!compact) {
       const sample = Object.keys(store).slice(0, 10).join(", ");
-      console.debug(`ScriptureScribe interlinear miss for "${key}". Store has ${Object.keys(store).length} entries. Sample keys: ${sample}`);
+      console.debug(`Hyperbible interlinear miss for "${key}". Store has ${Object.keys(store).length} entries. Sample keys: ${sample}`);
     }
     if (compact) for (const w of compact) words.push(compactToWord(w, lang));
   }
@@ -394,7 +400,7 @@ function parseBollsResponse(raw: any, lang: "greek" | "hebrew"): InterlinearWord
         words.push({ english, original, transliteration: translit, strongsNum, language: lang, morph });
       }
     }
-  } catch (e) { console.warn("ScriptureScribe: bolls.life parse error", e); }
+  } catch (e) { console.warn("Hyperbible: bolls.life parse error", e); }
   return words;
 }
 
@@ -432,6 +438,7 @@ export async function fetchStrongsDefinition(
       transliteration: lxxEntry.t,
       phonetic:        "",
       definition:      lsj ? lsj : (lxxEntry.g + (lxxEntry.d ? "\n\n" + lxxEntry.d : "")),
+      biblical:        lsj ? (lxxEntry.d || lxxEntry.g) : undefined,
       language:        lang,
     };
     if (STRONGS_CACHE.size >= 256) STRONGS_CACHE.delete(STRONGS_CACHE.keys().next().value);
@@ -449,6 +456,7 @@ export async function fetchStrongsDefinition(
       transliteration: localEntry.t,
       phonetic:        localEntry.g ?? "",
       definition:      lsj ? lsj : (localEntry.d ?? "Definition unavailable."),
+      biblical:        lsj ? (localEntry.d || localEntry.g) : undefined,
       language:        lang,
     };
     if (STRONGS_CACHE.size >= 256) STRONGS_CACHE.delete(STRONGS_CACHE.keys().next().value);
@@ -478,7 +486,7 @@ export async function fetchStrongsDefinition(
     STRONGS_CACHE.set(strongsNum, def);
       return def;
     }
-  } catch (e) { console.warn(`ScriptureScribe: openscriptures CDN failed for ${strongsNum}`, e); }
+  } catch (e) { console.warn(`Hyperbible: openscriptures CDN failed for ${strongsNum}`, e); }
 
   // ── 3. bolls.life /strongs/ ───────────────────────────────────────────────
   try {
@@ -497,7 +505,7 @@ export async function fetchStrongsDefinition(
     STRONGS_CACHE.set(strongsNum, def);
       return def;
     }
-  } catch (e) { console.warn(`ScriptureScribe: bolls.life strongs failed for ${strongsNum}`, e); }
+  } catch (e) { console.warn(`Hyperbible: bolls.life strongs failed for ${strongsNum}`, e); }
 
   return null;
 }

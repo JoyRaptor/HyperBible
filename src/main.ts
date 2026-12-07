@@ -4,14 +4,14 @@ import {
 } from "obsidian";
 import { ViewPlugin, DecorationSet, Decoration, ViewUpdate, EditorView } from "@codemirror/view";
 import { syntaxTree } from "@codemirror/language";
-import { HyperbibleSettings, DEFAULT_SETTINGS, translationInfo } from "./settings";
+import { HyperBibleSettings, DEFAULT_SETTINGS, translationInfo } from "./settings";
 import { setDefAdvanced } from "./defHelpers";
 import { parseScriptureRefs, parseBlockRun, continuesAcrossBlank, startsWithVerseMarker, ScriptureRef, refToString } from "./parser";
 import { ScriptureTooltip } from "./tooltip";
 import { VerseCard } from "./verseCard";
 import { seedSkinFolder, readSkin, BUILTIN_SKIN_HTML } from "./verseCardSkins";
 import { embedAllRefs, configureEmbedEngine } from "./embedEngine";
-import { HyperbibleSettingTab } from "./settingsTab";
+import { HyperBibleSettingTab } from "./settingsTab";
 import { getKJVData, ensureKJVData } from "./fetcher";
 import { initLazyLoader } from "./interlinear";
 import { ScriptureReadingPanel, READING_PANEL_VIEW_TYPE } from "./readingPanel";
@@ -24,7 +24,7 @@ import { isDataInstalled, installData, DATA_SIZE_MB } from "./dataInstaller";
 import { configureFonts } from "./fonts";
 import { migrateFromOldId } from "./migrateId";
 
-function buildCM6Plugin(getTooltip: () => ScriptureTooltip | null, getSettings: () => HyperbibleSettings) {
+function buildCM6Plugin(getTooltip: () => ScriptureTooltip | null, getSettings: () => HyperBibleSettings) {
   return ViewPlugin.fromClass(class {
     decorations: DecorationSet;
     constructor(view: EditorView) { this.decorations = this.build(view); }
@@ -81,8 +81,8 @@ function buildCM6Plugin(getTooltip: () => ScriptureTooltip | null, getSettings: 
   }, { decorations: v => v.decorations });
 }
 
-export default class HyperbiblePlugin extends Plugin {
-  settings!: HyperbibleSettings;
+export default class HyperBiblePlugin extends Plugin {
+  settings!: HyperBibleSettings;
   tooltip!: ScriptureTooltip;
   private scanStarted = false;
   private disposed = false;
@@ -96,9 +96,9 @@ export default class HyperbiblePlugin extends Plugin {
   async onload(): Promise<void> {
     let migrated = false;
     try { migrated = await migrateFromOldId(this.app, this.manifest.dir!); }
-    catch (error) { console.warn("Hyperbible: moving data from ScriptureScribe failed", error); }
+    catch (error) { console.warn("HyperBible: moving data from ScriptureScribe failed", error); }
     await this.loadSettings();
-    if (migrated) new Notice("Hyperbible brought over your ScriptureScribe settings and Bible data, and turned the old plugin off. You can delete ScriptureScribe in Settings → Community plugins.", 10000);
+    if (migrated) new Notice("HyperBible brought over your ScriptureScribe settings and Bible data, and turned the old plugin off. You can delete ScriptureScribe in Settings → Community plugins.", 10000);
     configureEmbedEngine(this.app);
     try {
       const key = "scripture-scribe-index-device";
@@ -193,7 +193,7 @@ export default class HyperbiblePlugin extends Plugin {
       }
     });
 
-    this.addSettingTab(new HyperbibleSettingTab(this.app, this));
+    this.addSettingTab(new HyperBibleSettingTab(this.app, this));
 
     // Register the persistent reading panel view type
     this.registerView(
@@ -352,7 +352,7 @@ export default class HyperbiblePlugin extends Plugin {
         menu.addSeparator();
 
         menu.addItem(item => item
-          .setTitle("Open in Hyperbible")
+          .setTitle("Open in HyperBible")
           .setIcon("book-open")
           .onClick(async () => {
             const panel = await this.activatePanel();
@@ -387,25 +387,25 @@ export default class HyperbiblePlugin extends Plugin {
       })
     );
 
-    console.debug("Hyperbible loaded ✓");
+    console.debug("HyperBible loaded ✓");
   }
 
   /** Downloads and unpacks the Bible data on first run, then reloads the plugin so every feature sees it. */
   private async ensureBibleData(): Promise<void> {
     const dir = this.manifest.dir!, adapter = this.app.vault.adapter;
     if (this.disposed || await isDataInstalled(adapter, dir)) return;
-    const notice = new Notice(`Hyperbible: downloading the Bible data (${DATA_SIZE_MB} MB, one time)…`, 0);
+    const notice = new Notice(`HyperBible: downloading the Bible data (${DATA_SIZE_MB} MB, one time)…`, 0);
     try {
       await installData(adapter, dir, (stage, percent) => {
-        if (stage === "install") notice.setMessage(`Hyperbible: installing the Bible data… ${percent}%`);
+        if (stage === "install") notice.setMessage(`HyperBible: installing the Bible data… ${percent}%`);
       });
     } catch (error) {
-      console.error("Hyperbible: Bible data download failed", error);
-      notice.setMessage("Hyperbible: couldn't download the Bible data. Check your connection; it will try again next time Obsidian starts.");
+      console.error("HyperBible: Bible data download failed", error);
+      notice.setMessage("HyperBible: couldn't download the Bible data. Check your connection; it will try again next time Obsidian starts.");
       window.setTimeout(() => notice.hide(), 15000);
       return;
     }
-    notice.setMessage("Hyperbible: Bible data installed. Ready to study.");
+    notice.setMessage("HyperBible: Bible data installed. Ready to study.");
     window.setTimeout(() => notice.hide(), 6000);
     if (this.disposed) return;
     // Reload so the panel, tooltips and search start fresh with the data present.
@@ -447,7 +447,7 @@ export default class HyperbiblePlugin extends Plugin {
     this.applyInterfacePrefs();
   }
 
-  /** Interface text size and reduced motion apply to every Hyperbible surface through <body>. */
+  /** Interface text size and reduced motion apply to every HyperBible surface through <body>. */
   applyInterfacePrefs(): void {
     const scale = Math.min(150, Math.max(80, Number(this.settings.display.uiTextScale) || 100)) / 100;
     document.body.setCssProps({ "--ss-ui-scale": String(scale) });
@@ -740,7 +740,7 @@ export default class HyperbiblePlugin extends Plugin {
         if (!this.disposed) this.getReadingPanel()?.onVaultIndexReady();
       }).catch(error => {
         this.scanPromise = null;
-        console.error("Hyperbible: vault scan failed", error);
+        console.error("HyperBible: vault scan failed", error);
       });
     return this.scanPromise;
   }

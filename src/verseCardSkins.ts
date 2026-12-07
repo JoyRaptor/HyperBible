@@ -52,7 +52,7 @@ export async function seedSkinFolder(adapter: DataAdapter, pluginDir: string): P
       await writeStarter(adapter, `${d}/${name}`, html);
     }
   } catch (e) {
-    console.warn("Hyperbible: could not seed skins folder", e);
+    console.warn("HyperBible: could not seed skins folder", e);
   }
 }
 

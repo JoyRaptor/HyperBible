@@ -1,10 +1,10 @@
 import { normalizePath, type App } from "obsidian";
 
 /**
- * The plugin was called ScriptureScribe (id "scripture-scribe") before it became Hyperbible. Obsidian
+ * The plugin was called ScriptureScribe (id "scripture-scribe") before it became HyperBible. Obsidian
  * keeps each plugin in a folder named after its id, so a vault that had the old plugin keeps its
  * settings, installed Bible data, skins and index caches in the old folder. On first start this moves
- * them into Hyperbible's folder and turns the old plugin off, so nothing is downloaded or set up twice.
+ * them into HyperBible's folder and turns the old plugin off, so nothing is downloaded or set up twice.
  */
 const OLD_ID = "scripture-scribe";
 /** The old plugin's own code stays behind with it. */
@@ -25,16 +25,16 @@ export async function migrateFromOldId(app: App, dir: string): Promise<boolean> 
   const plugins = (app as any).plugins;
   try {
     if (plugins?.enabledPlugins?.has(OLD_ID)) await plugins.disablePluginAndSave(OLD_ID);
-  } catch (error) { console.warn("Hyperbible: could not turn off the old ScriptureScribe plugin", error); }
+  } catch (error) { console.warn("HyperBible: could not turn off the old ScriptureScribe plugin", error); }
 
   const listing = await adapter.list(old);
   const baseName = (path: string) => path.split("/").pop() ?? path;
   let moved = 0, failed = false;
   const move = async (from: string) => {
     const to = normalizePath(`${here}/${baseName(from)}`);
-    if (await adapter.exists(to)) return; // never overwrite what Hyperbible already has
+    if (await adapter.exists(to)) return; // never overwrite what HyperBible already has
     try { await adapter.rename(from, to); moved++; }
-    catch (error) { failed = true; console.warn(`Hyperbible: could not move ${from}`, error); }
+    catch (error) { failed = true; console.warn(`HyperBible: could not move ${from}`, error); }
   };
   for (const path of [...listing.folders, ...listing.files]) {
     const name = baseName(path);

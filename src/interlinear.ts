@@ -226,7 +226,7 @@ export async function fetchInterlinear(
 
   const cacheKey = `${refToString(ref)}|${language}|${version}`;
   if (INTERLINEAR_CACHE.has(cacheKey)) {
-    console.debug(`Hyperbible interlinear: cache hit for "${cacheKey}"`);
+    console.debug(`HyperBible interlinear: cache hit for "${cacheKey}"`);
     return INTERLINEAR_CACHE.get(cacheKey)!;
   }
 
@@ -238,10 +238,10 @@ export async function fetchInterlinear(
   let lookupRef = ref;
   if (useLXX) {
     lookupRef = mapToSwete(ref);
-    console.debug(`Hyperbible: LXX Mapping ${refToString(ref)} -> ${refToString(lookupRef)}`);
+    console.debug(`HyperBible: LXX Mapping ${refToString(ref)} -> ${refToString(lookupRef)}`);
   }
 
-  console.debug(`Hyperbible interlinear: lang=${lang} isLXX=${isLXX} hasData=${hasData} ref="${refToString(lookupRef)}"`);
+  console.debug(`HyperBible interlinear: lang=${lang} isLXX=${isLXX} hasData=${hasData} ref="${refToString(lookupRef)}"`);
   if (hasData) {
     const words = lookupOffline(lookupRef, store, lang);
     if (words.length > 0 && words[0].original !== "—") {
@@ -278,7 +278,7 @@ export async function fetchInterlinear(
       return allWords;
     }
   } catch (e) {
-    console.warn("Hyperbible: online interlinear fetch failed", e);
+    console.warn("HyperBible: online interlinear fetch failed", e);
   }
 
   // ── 3. Built-in samples ───────────────────────────────────────────────────
@@ -318,7 +318,7 @@ function lookupOffline(
     const compact = store[key];
     if (!compact) {
       const sample = Object.keys(store).slice(0, 10).join(", ");
-      console.debug(`Hyperbible interlinear miss for "${key}". Store has ${Object.keys(store).length} entries. Sample keys: ${sample}`);
+      console.debug(`HyperBible interlinear miss for "${key}". Store has ${Object.keys(store).length} entries. Sample keys: ${sample}`);
     }
     if (compact) for (const w of compact) words.push(compactToWord(w, lang));
   }
@@ -400,7 +400,7 @@ function parseBollsResponse(raw: any, lang: "greek" | "hebrew"): InterlinearWord
         words.push({ english, original, transliteration: translit, strongsNum, language: lang, morph });
       }
     }
-  } catch (e) { console.warn("Hyperbible: bolls.life parse error", e); }
+  } catch (e) { console.warn("HyperBible: bolls.life parse error", e); }
   return words;
 }
 
@@ -486,7 +486,7 @@ export async function fetchStrongsDefinition(
     STRONGS_CACHE.set(strongsNum, def);
       return def;
     }
-  } catch (e) { console.warn(`Hyperbible: openscriptures CDN failed for ${strongsNum}`, e); }
+  } catch (e) { console.warn(`HyperBible: openscriptures CDN failed for ${strongsNum}`, e); }
 
   // ── 3. bolls.life /strongs/ ───────────────────────────────────────────────
   try {
@@ -505,7 +505,7 @@ export async function fetchStrongsDefinition(
     STRONGS_CACHE.set(strongsNum, def);
       return def;
     }
-  } catch (e) { console.warn(`Hyperbible: bolls.life strongs failed for ${strongsNum}`, e); }
+  } catch (e) { console.warn(`HyperBible: bolls.life strongs failed for ${strongsNum}`, e); }
 
   return null;
 }

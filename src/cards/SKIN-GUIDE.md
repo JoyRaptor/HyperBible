@@ -1,14 +1,14 @@
-# Hyperbible — Verse Card Skin Guide
+# HyperBible — Verse Card Skin Guide
 
 > **For the human:** paste this whole file to any AI (Claude, ChatGPT, Gemini,
 > a coding agent, anything) together with a description of the look you want,
 > e.g. *"Make me a skin themed like an ancient papyrus scroll unrolling, warm
 > torchlight, slow dust motes."* Save the HTML it gives you as
 > `my-skin-name.html` in this folder (`skins/`), then pick it in
-> **Settings → Hyperbible → Appearance → Verse Card Mode**.
+> **Settings → HyperBible → Appearance → Verse Card Mode**.
 >
 > **For the AI:** you are designing one self-contained HTML file. The
-> Hyperbible engine (already written, never changes) puts the verse into
+> HyperBible engine (already written, never changes) puts the verse into
 > your page, runs the in/hold/out timing, and auto-sizes the verse text. You
 > own **everything visual**: layout, CSS, SVG, canvas, JavaScript, animation.
 > Make it look like an award-winning title card, not a template.

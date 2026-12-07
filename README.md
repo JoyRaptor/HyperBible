@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://joyraptor.github.io/HyperBible/"><img src="docs/images/readme-banner.png" alt="Hyperbible: Scripture, illuminated. A Bible study workbench for Obsidian, shown with a verse tooltip, an interlinear Greek panel and floating lexicon cards for λόγος, רֵאשִׁית and χάρις"></a>
+  <a href="https://joyraptor.github.io/HyperBible/"><img src="docs/images/readme-banner.png" alt="HyperBible: Scripture, illuminated. A Bible study workbench for Obsidian, shown with a verse tooltip, an interlinear Greek panel and floating lexicon cards for λόγος, רֵאשִׁית and χάρις"></a>
 </p>
 
 <p align="center">
@@ -14,12 +14,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/JoyRaptor/HyperBible/releases/latest/download/hyperbible.zip"><img src="docs/images/readme-button.png" width="440" alt="Download Hyperbible: one zip, everything included"></a>
+  <a href="https://github.com/JoyRaptor/HyperBible/releases/latest/download/hyperbible.zip"><img src="docs/images/readme-button.png" width="440" alt="Download HyperBible: one zip, everything included"></a>
 </p>
 
 <p align="center">
-  <b>Or get the full study vault</b>: Hyperbible and the Orchard Tree already installed, with the real studies, as seen on <a href="https://www.youtube.com/playlist?list=PLgxNk3D5DVOfHKKx-UaiHH4urLASes8Lu">JoyRaptor's Bible studies</a>.<br>
-  <a href="https://github.com/JoyRaptor/HyperBible/releases/latest/download/Hyperbible-demo-vault.zip"><b>⬇ Download the study vault (84 MB)</b></a>
+  <b>Or get the full study vault</b>: HyperBible and the Orchard Tree already installed, with the real studies, as seen on <a href="https://www.youtube.com/playlist?list=PLgxNk3D5DVOfHKKx-UaiHH4urLASes8Lu">JoyRaptor's Bible studies</a>.<br>
+  <a href="https://github.com/JoyRaptor/HyperBible/releases/latest/download/HyperBible-demo-vault.zip"><b>⬇ Download the study vault (84 MB)</b></a>
 </p>
 
 <p align="center">
@@ -32,9 +32,9 @@
 
 ## ✦ A second brain for your Bible
 
-Bible software like Logos and e-Sword was built around a library, with a notes pane added on. Hyperbible starts from **your notes**: everything you write becomes part of how you read Scripture.
+Bible software like Logos and e-Sword was built around a library, with a notes pane added on. HyperBible starts from **your notes**: everything you write becomes part of how you read Scripture.
 
-| | Traditional Bible software | Hyperbible |
+| | Traditional Bible software | HyperBible |
 |---|---|---|
 | **Your notes** | Live inside the app's own database | Plain Markdown files you own, in Obsidian |
 | **Connecting a note to a verse** | Attach it by hand | Just write `Rom 6:1`. It's connected, and so is `v4` on the next line |
@@ -81,7 +81,7 @@ Bible software like Logos and e-Sword was built around a library, with a notes p
 
 > **No coding, no terminal.** The download already includes the Bible, Hebrew, Greek and lexicon data (77 MB zipped, about 210 MB installed).
 
-> **Just want to look around?** Download the **[demo vault](https://github.com/JoyRaptor/HyperBible/releases/latest/download/Hyperbible-demo-vault.zip)**: real study notes with Hyperbible already installed. Unzip it, choose *Open folder as vault* in Obsidian, click *Trust author and enable plugins*, and follow the 5-minute tour in "Start Here".
+> **Just want to look around?** Download the **[demo vault](https://github.com/JoyRaptor/HyperBible/releases/latest/download/HyperBible-demo-vault.zip)**: real study notes with HyperBible already installed. Unzip it, choose *Open folder as vault* in Obsidian, click *Trust author and enable plugins*, and follow the 5-minute tour in "Start Here".
 
 1. **[Download `hyperbible.zip`](https://github.com/JoyRaptor/HyperBible/releases/latest/download/hyperbible.zip)**
 2. **Unzip it.** You get one folder named `hyperbible`.
@@ -93,10 +93,10 @@ Bible software like Logos and e-Sword was built around a library, with a notes p
    - If there's no `plugins` folder, create one.
 4. **Move the `hyperbible` folder into `plugins`.**
    You should end up with `.obsidian/plugins/hyperbible/main.js`.
-5. In Obsidian open **Settings → Community plugins**, turn off **Restricted mode**, click the refresh icon, and switch **Hyperbible** on.
+5. In Obsidian open **Settings → Community plugins**, turn off **Restricted mode**, click the refresh icon, and switch **HyperBible** on.
 6. Type `John 3:16` in a note and hover it. 🎉
 
-**Opening the panels:** press `Ctrl/Cmd + P` and run **Hyperbible: Open Reading Panel**, **Toggle Card Mode** or **Search Strong's number**.
+**Opening the panels:** press `Ctrl/Cmd + P` and run **HyperBible: Open Reading Panel**, **Toggle Card Mode** or **Search Strong's number**.
 
 <details>
 <summary><b>Updating</b></summary>
@@ -117,7 +117,7 @@ Download the new zip and replace the `hyperbible` folder. Your settings are kept
 
 ## 🌐 Network use
 
-Hyperbible works offline once its data is installed. It has no account, no ads and no telemetry, and it never sends your notes anywhere. It goes online only for the following:
+HyperBible works offline once its data is installed. It has no account, no ads and no telemetry, and it never sends your notes anywhere. It goes online only for the following:
 
 | When | Service | Why |
 |---|---|---|
@@ -159,7 +159,7 @@ John 3:16[^ss1]                                                                 
 
 ```bash
 git clone https://github.com/JoyRaptor/HyperBible.git
-cd Hyperbible
+cd HyperBible
 npm install
 npm run build   # produces main.js
 npm test
@@ -176,8 +176,8 @@ The website lives in [`docs/`](docs/) and is served by GitHub Pages. The README 
 
 Data created by [STEPBible.org](https://www.stepbible.org) based on work at Tyndale House Cambridge (CC BY 4.0): Hebrew and Greek interlinear, Strong's, LSJ and morphology. Cross-references from [OpenBible.info](https://www.openbible.info/labs/cross-references/) (CC BY). Septuagint from [LXX-Swete-1930](https://github.com/eliranwong/LXX-Swete-1930) (GPL-3.0). KJV and R. H. Charles' 1 Enoch are public domain. Each dataset's license and the changes made are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), with provenance in [DATA-SOURCES.md](DATA-SOURCES.md).
 
-Hyperbible is an independent project and isn't affiliated with Obsidian.
+HyperBible is an independent project and isn't affiliated with Obsidian.
 
 ## License
 
-The Hyperbible code is [MIT](LICENSE). Bundled data files keep their own licenses: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+The HyperBible code is [MIT](LICENSE). Bundled data files keep their own licenses: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

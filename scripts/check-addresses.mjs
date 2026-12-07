@@ -1,4 +1,4 @@
-// Prints every scripture address Hyperbible would link in a Markdown file, the way the
+// Prints every scripture address HyperBible would link in a Markdown file, the way the
 // editor parses it, plus near-misses: address-shaped text it would NOT link, for review.
 //
 //   node scripts/check-addresses.mjs "path/to/note.md" [--misses-only] [--json]

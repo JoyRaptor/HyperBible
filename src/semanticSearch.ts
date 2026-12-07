@@ -103,7 +103,7 @@ function ensureVectorsDecoded(): void {
   for (let i = 0; i < f16.length; i++) out[i] = lut[f16[i]];
   verseVectors    = out;
   verseVectorsF16 = null;
-  console.debug(`Hyperbible: decoded ${out.length / dims} verse vectors (${dims}d float16→f32)`);
+  console.debug(`HyperBible: decoded ${out.length / dims} verse vectors (${dims}d float16→f32)`);
 }
 
 // ── Load pre-shipped verse vectors ────────────────────────────────────────────
@@ -113,7 +113,7 @@ export async function loadVerseVectors(app: App, pluginDir: string): Promise<voi
   try {
     const binPath = `${pluginDir}/verse-vectors.bin`;
     if (!await app.vault.adapter.exists(binPath)) {
-      console.warn("Hyperbible: verse-vectors.bin not found — semantic search falls back to TF-IDF.");
+      console.warn("HyperBible: verse-vectors.bin not found — semantic search falls back to TF-IDF.");
       return;
     }
     const buf = await app.vault.adapter.readBinary(binPath);
@@ -130,9 +130,9 @@ export async function loadVerseVectors(app: App, pluginDir: string): Promise<voi
     // buf.slice copies to a fresh 2-byte-aligned buffer; a Uint16Array view
     // directly onto buf throws whenever refsLen is odd.
     verseVectorsF16 = new Uint16Array(buf.slice(vectorStart));
-    console.debug(`Hyperbible: loaded ${verseCount} verse vector refs (${dims}d, decode deferred)`);
+    console.debug(`HyperBible: loaded ${verseCount} verse vector refs (${dims}d, decode deferred)`);
   } catch (e) {
-    console.warn("Hyperbible: verse vector load failed", e);
+    console.warn("HyperBible: verse vector load failed", e);
   }
 }
 
@@ -163,7 +163,7 @@ async function vectorSearch(query: string, topK: number): Promise<SemanticResult
       source: "Vector" as const,
     }));
   } catch (e) {
-    console.warn("Hyperbible: vector search error", e);
+    console.warn("HyperBible: vector search error", e);
     return null;
   }
 }
@@ -203,7 +203,7 @@ async function trySmartConnectionsPipeline(app: App): Promise<boolean> {
     ).toLowerCase();
     if (!modelId.includes("minilm-l6")) {
       console.debug(
-        `Hyperbible: Smart Connections model "${modelId || "unknown"}" is not ` +
+        `HyperBible: Smart Connections model "${modelId || "unknown"}" is not ` +
         `all-MiniLM-L6-v2 — bridge skipped so cosine scores stay valid.`
       );
       return false;
@@ -217,7 +217,7 @@ async function trySmartConnectionsPipeline(app: App): Promise<boolean> {
     // Belt-and-braces dims check on top of the identity check above.
     if ((verseVectors || verseVectorsF16) && testArr.length !== dims) {
       console.debug(
-        `Hyperbible: Smart Connections model (${testArr.length}d) ≠ ` +
+        `HyperBible: Smart Connections model (${testArr.length}d) ≠ ` +
         `verse-vectors.bin (${dims}d). Cosine search disabled; TF-IDF active.`
       );
       verseVectors    = null;
@@ -229,10 +229,10 @@ async function trySmartConnectionsPipeline(app: App): Promise<boolean> {
       return v instanceof Float32Array ? v : new Float32Array(v);
     };
     pipelineSource = "smart-connections";
-    console.debug("Hyperbible: using Smart Connections embedding model for semantic search");
+    console.debug("HyperBible: using Smart Connections embedding model for semantic search");
     return true;
   } catch (e) {
-    console.debug("Hyperbible: Smart Connections bridge failed —", (e as Error).message);
+    console.debug("HyperBible: Smart Connections bridge failed —", (e as Error).message);
     return false;
   }
 }
@@ -259,11 +259,11 @@ async function tryXenovaPipeline(): Promise<boolean> {
       return out.data as Float32Array;
     };
     pipelineSource = "xenova";
-    console.debug("Hyperbible: Xenova/transformers embedding model loaded");
+    console.debug("HyperBible: Xenova/transformers embedding model loaded");
     return true;
   } catch (e) {
     console.debug(
-      "Hyperbible: Xenova/transformers unavailable (V4-patch) —",
+      "HyperBible: Xenova/transformers unavailable (V4-patch) —",
       (e as Error).message
     );
     return false;
@@ -288,7 +288,7 @@ export async function loadEmbeddingPipeline(app?: App): Promise<void> {
 
   // 3. TF-IDF — no pipeline; handled directly in semanticVerseSearch
   pipelineSource = "none";
-  console.debug("Hyperbible: no embedding runtime available — TF-IDF active for concept search.");
+  console.debug("HyperBible: no embedding runtime available — TF-IDF active for concept search.");
 }
 
 /** Called from main.ts after KJV data loads so TF-IDF always has verse refs */

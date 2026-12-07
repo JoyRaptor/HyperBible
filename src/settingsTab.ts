@@ -2,7 +2,7 @@ import { fixStyle, setStyle } from "./styleClasses";
 import { setHtml } from "./dom";
 import { loadBundledFont } from "./fonts";
 import { App, PluginSettingTab, Notice } from "obsidian";
-import type HyperbiblePlugin from "./main";
+import type HyperBiblePlugin from "./main";
 import { TRANSLATIONS } from "./settings";
 import { clearScriptureCache } from "./fetcher";
 import { setDefAdvanced } from "./defHelpers";
@@ -79,10 +79,10 @@ type Opt<T extends string> = { value: T; label: string; icon?: string };
 // ── Main Settings Tab ────────────────────────────────────────────────────────
 // Ordered by how often people reach for things: how verses show and look first,
 // set-and-forget setup (folders to ignore, cache) last.
-export class HyperbibleSettingTab extends PluginSettingTab {
-  plugin: HyperbiblePlugin;
+export class HyperBibleSettingTab extends PluginSettingTab {
+  plugin: HyperBiblePlugin;
 
-  constructor(app: App, plugin: HyperbiblePlugin) {
+  constructor(app: App, plugin: HyperBiblePlugin) {
     super(app, plugin);
     this.plugin = plugin;
   }
@@ -98,7 +98,7 @@ export class HyperbibleSettingTab extends PluginSettingTab {
     const head = root.createDiv({ cls: "ss-set-head" });
     setHtml(head.createDiv({ cls: "ss-set-head-icon" }), getIcon("Open-Bible-app-icon", 60));
     const titles = head.createDiv();
-    titles.createDiv({ cls: "ss-set-title", text: "Hyperbible" });
+    titles.createDiv({ cls: "ss-set-title", text: "HyperBible" });
     titles.createDiv({ cls: "ss-set-sub", text: `v${this.plugin.manifest.version} · a second brain for your Bible` });
     const actions = head.createDiv({ cls: "ss-set-head-actions" });
     this.button(actions, "Open Reading Panel", () => (this.plugin as any).activatePanel?.(), true);
@@ -481,7 +481,7 @@ export class HyperbibleSettingTab extends PluginSettingTab {
     let c = this.row(sec, "Show the KJV when a translation can't load", "Offline or busy: show the built-in KJV, clearly labelled as KJV. Off shows a message instead.");
     this.toggle(c, this.s.offlineFallback, async v => { this.s.offlineFallback = v; await this.save(); });
 
-    c = this.row(sec, "Folders to ignore", "Hyperbible won't highlight references in these folders. One path per line.", true);
+    c = this.row(sec, "Folders to ignore", "HyperBible won't highlight references in these folders. One path per line.", true);
     this.textInput(c, this.s.excludedFolders.join("\n"), 3, async v => { this.s.excludedFolders = v.split("\n").map(x => x.trim()).filter(Boolean); await this.save(); });
 
     c = this.row(sec, "Leave ignored folders out of Bible mode", "Notes in those folders won't color verses or appear under “In your notes”.");
@@ -494,13 +494,13 @@ export class HyperbibleSettingTab extends PluginSettingTab {
     this.button(c, "Scan now", () => { void this.plugin.startVaultScan(true); });
 
     c = this.row(sec, "Clear saved verses", "Forget online verses and chapters fetched this session, so they load fresh.");
-    this.button(c, "Clear", () => { clearScriptureCache(); new Notice("Hyperbible: saved online verses cleared."); });
+    this.button(c, "Clear", () => { clearScriptureCache(); new Notice("HyperBible: saved online verses cleared."); });
   }
 
   // ── 7. Community & support ─────────────────────────────────────────────────
 
   private renderSupport(root: HTMLElement): void {
-    const sec = this.section(root, "Support", "olive-branch-give", "Community & support", "Hyperbible is free. Say hello, share feedback, or support the work.", true);
+    const sec = this.section(root, "Support", "olive-branch-give", "Community & support", "HyperBible is free. Say hello, share feedback, or support the work.", true);
     const pill = (parent: HTMLElement, label: string, bg: string, icon: string, onClick: () => void) => {
       const b = parent.createEl("button", { cls: "ss-brand" });
       setStyle(b, "background", bg);

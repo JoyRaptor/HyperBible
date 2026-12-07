@@ -168,7 +168,7 @@
 <html lang="en">\r
 <head>\r
 <meta charset="utf-8">\r
-<title>Violet &amp; Gold \u2014 built-in Hyperbible card skin</title>\r
+<title>Violet &amp; Gold \u2014 built-in HyperBible card skin</title>\r
 <!-- Timing contract (milliseconds). The engine switches data-state from "in"\r
      to "hold" after ss-in-ms, and from "out" to "idle" after ss-out-ms. -->\r
 <meta name="ss-in-ms"   content="1500">\r

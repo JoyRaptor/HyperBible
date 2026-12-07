@@ -452,7 +452,7 @@ function ensureData(file, setter) {
       setter(JSON.parse(raw));
   }).catch((error) => {
     pending.delete(file);
-    console.warn(`Hyperbible: could not load ${file}`, error);
+    console.warn(`HyperBible: could not load ${file}`, error);
   });
   pending.set(file, task);
   return task;
@@ -1910,7 +1910,7 @@ async function fetchInterlinear(ref, language, version = "KJV", isFallback = fal
   const lang = isOT && !isLXX ? "hebrew" : "greek";
   const cacheKey2 = `${refToString(ref)}|${language}|${version}`;
   if (INTERLINEAR_CACHE.has(cacheKey2)) {
-    console.debug(`Hyperbible interlinear: cache hit for "${cacheKey2}"`);
+    console.debug(`HyperBible interlinear: cache hit for "${cacheKey2}"`);
     return INTERLINEAR_CACHE.get(cacheKey2);
   }
   const useLXX = isOT && isLXX;
@@ -1919,9 +1919,9 @@ async function fetchInterlinear(ref, language, version = "KJV", isFallback = fal
   let lookupRef = ref;
   if (useLXX) {
     lookupRef = mapToSwete(ref);
-    console.debug(`Hyperbible: LXX Mapping ${refToString(ref)} -> ${refToString(lookupRef)}`);
+    console.debug(`HyperBible: LXX Mapping ${refToString(ref)} -> ${refToString(lookupRef)}`);
   }
-  console.debug(`Hyperbible interlinear: lang=${lang} isLXX=${isLXX} hasData=${hasData} ref="${refToString(lookupRef)}"`);
+  console.debug(`HyperBible interlinear: lang=${lang} isLXX=${isLXX} hasData=${hasData} ref="${refToString(lookupRef)}"`);
   if (hasData) {
     const words = lookupOffline(lookupRef, store, lang);
     if (words.length > 0 && words[0].original !== "\u2014") {
@@ -1954,7 +1954,7 @@ async function fetchInterlinear(ref, language, version = "KJV", isFallback = fal
       return allWords;
     }
   } catch (e) {
-    console.warn("Hyperbible: online interlinear fetch failed", e);
+    console.warn("HyperBible: online interlinear fetch failed", e);
   }
   let fallback = getSampleInterlinear(ref, lang);
   const hasRealData = fallback.length > 0 && fallback[0].original !== "\u2014";
@@ -1979,7 +1979,7 @@ function lookupOffline(ref, store, lang) {
     const compact = store[key];
     if (!compact) {
       const sample = Object.keys(store).slice(0, 10).join(", ");
-      console.debug(`Hyperbible interlinear miss for "${key}". Store has ${Object.keys(store).length} entries. Sample keys: ${sample}`);
+      console.debug(`HyperBible interlinear miss for "${key}". Store has ${Object.keys(store).length} entries. Sample keys: ${sample}`);
     }
     if (compact)
       for (const w of compact)
@@ -2056,7 +2056,7 @@ function parseBollsResponse(raw, lang) {
       }
     }
   } catch (e) {
-    console.warn("Hyperbible: bolls.life parse error", e);
+    console.warn("HyperBible: bolls.life parse error", e);
   }
   return words;
 }
@@ -2134,7 +2134,7 @@ async function fetchStrongsDefinition(strongsNum) {
       return def;
     }
   } catch (e) {
-    console.warn(`Hyperbible: openscriptures CDN failed for ${strongsNum}`, e);
+    console.warn(`HyperBible: openscriptures CDN failed for ${strongsNum}`, e);
   }
   try {
     const res = await fetchWithTimeout(`https://bolls.life/strongs/${strongsNum}/`, 4e3);
@@ -2154,7 +2154,7 @@ async function fetchStrongsDefinition(strongsNum) {
       return def;
     }
   } catch (e) {
-    console.warn(`Hyperbible: bolls.life strongs failed for ${strongsNum}`, e);
+    console.warn(`HyperBible: bolls.life strongs failed for ${strongsNum}`, e);
   }
   return null;
 }
@@ -2766,7 +2766,7 @@ async function saveCache() {
   try {
     await cacheVault.adapter.write(cachePath, JSON.stringify({ version: 5, files }));
   } catch (error) {
-    console.warn("Hyperbible: could not persist vault index", error);
+    console.warn("HyperBible: could not persist vault index", error);
   }
 }
 function scheduleCacheSave() {
@@ -2957,7 +2957,7 @@ async function buildVaultIndex(vault, exclusions = [], onProgress, pluginDir = "
   for (const cb of cbs)
     cb();
   console.debug(
-    `Hyperbible: vault index ready \u2014 ${_index.size} unique verses cited across ${total} notes`
+    `HyperBible: vault index ready \u2014 ${_index.size} unique verses cited across ${total} notes`
   );
   return _index;
 }

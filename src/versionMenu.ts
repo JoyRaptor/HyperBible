@@ -50,6 +50,6 @@ export function fillVersionMenu(
       const search = ref ? refToUrlParam(ref) : "John+3%3A16";
       window.open(`https://www.biblegateway.com/passage/?search=${search}&version=${VERSION_CODES[id] ?? id}`, "_blank", "noopener");
       fixStyle(dd, "ss-s-display__none");
-    }, `${id} is copyrighted, so Hyperbible can't display it. Opens this passage on biblegateway.com.`);
+    }, `${id} is copyrighted, so HyperBible can't display it. Opens this passage on biblegateway.com.`);
   }
 }

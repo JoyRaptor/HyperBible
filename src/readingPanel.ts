@@ -8,7 +8,7 @@ import { ScriptureRef, refToString, parseScriptureRefs } from "./parser";
 import { ensureKJVData, getScripture, getKJVData, sourceLabel } from "./fetcher";
 import { fillVersionMenu } from "./versionMenu";
 import { fetchInterlinear, fetchStrongsDefinition, InterlinearWord, getGreekData, getHebrewData, getLXXData, OT_BOOKS } from "./interlinear";
-import { HyperbibleSettings } from "./settings";
+import { HyperBibleSettings } from "./settings";
 import { getEmbeddingSource } from "./semanticSearch";
 import { buildSimpleDefinition, buildSimpleDom, buildAdvancedDefinition, makeSpeakerLink, makeGlobeLink, isDefAdvanced, toggleDefAdvanced, DefCallbacks, setDefPalette } from "./defHelpers";
 import { ensureCrossRefData, getCrossRefs, isCrossRefLoaded } from "./crossRefs";
@@ -88,7 +88,7 @@ function skeletonCard(): HTMLElement {
 // ── Main class ────────────────────────────────────────────────────────────────
 
 export class ScriptureReadingPanel extends ItemView {
-  settings: HyperbibleSettings;
+  settings: HyperBibleSettings;
   private onSaveSettings: () => Promise<void>;
 
   private currentRef: ScriptureRef | null = null;
@@ -185,14 +185,14 @@ export class ScriptureReadingPanel extends ItemView {
   private backlinkEl!: HTMLElement;
   private intLbl!: HTMLElement;
 
-  constructor(leaf: WorkspaceLeaf, settings: HyperbibleSettings, onSaveSettings: () => Promise<void>) {
+  constructor(leaf: WorkspaceLeaf, settings: HyperBibleSettings, onSaveSettings: () => Promise<void>) {
     super(leaf);
     this.settings = settings;
     this.onSaveSettings = onSaveSettings;
   }
 
   getViewType() { return READING_PANEL_VIEW_TYPE; }
-  getDisplayText() { return "Hyperbible"; }
+  getDisplayText() { return "HyperBible"; }
   getIcon() { return "book-open"; }
 
   // ── Lifecycle ─────────────────────────────────────────────────────────────
@@ -350,7 +350,7 @@ export class ScriptureReadingPanel extends ItemView {
       }
       setStyle(this.backBtn, "color", this.P);
 
-      console.debug(`Hyperbible panel: setRef called for "${refToString(ref)}"`);
+      console.debug(`HyperBible panel: setRef called for "${refToString(ref)}"`);
 
       this.refLbl.textContent = refToString(ref);
       if (this.intLbl) this.intLbl.title = `Hebrew address: ${refToString(mapToHebrew(ref))}`;
@@ -410,7 +410,7 @@ export class ScriptureReadingPanel extends ItemView {
       this.renderBacklinks(ref);
 
     } catch (err) {
-      console.error("Hyperbible panel: setRef error", err);
+      console.error("HyperBible panel: setRef error", err);
     }
   }
 
@@ -768,7 +768,7 @@ export class ScriptureReadingPanel extends ItemView {
     }
 
     if (!morphPat || morphPat === "*" && !strongsNum) {
-      new Notice("Hyperbible: Enter a lemma or a morph pattern to search.");
+      new Notice("HyperBible: Enter a lemma or a morph pattern to search.");
       return;
     }
 
@@ -1576,7 +1576,7 @@ export class ScriptureReadingPanel extends ItemView {
       if (dd) setStyle(dd, "display", styleOf(dd, "display") === "none" ? "block" : "none");
     });
 
-    // ⚙ Settings gear — opens Hyperbible settings tab
+    // ⚙ Settings gear — opens HyperBible settings tab
     const gearBtn = rightBar.createEl("button");
     setTooltip(gearBtn, "Settings");
     setFixedStyles(gearBtn, "ss-s-box-sizing__border-box", "ss-s-width__22px", "ss-s-height__22px", "ss-s-padding__0", "ss-s-background__transparent-imp", "ss-s-border__none-imp", "ss-s-box-shadow__none-imp", "ss-s-cursor__pointer", "ss-s-color__var-text-muted", "ss-s-flex-shrink__0", "ss-s-display__flex", "ss-s-align-items__center", "ss-s-justify-content__center", "ss-s-opacity__0-55", "ss-s-transition__opacity-0-15s-transform-0-2s");
@@ -2293,7 +2293,7 @@ export class ScriptureReadingPanel extends ItemView {
       const pending = this.pendingStrongsHighlight;
       this.pendingStrongsHighlight = null;
       const target = this.gridEl.querySelector<HTMLElement>(`[data-strongs="${pending}"]`);
-      console.debug(`Hyperbible: auto-activate ${pending} → found=${!!target}`);
+      console.debug(`HyperBible: auto-activate ${pending} → found=${!!target}`);
       if (target) {
         setTimeout(() => {
           target.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -2439,7 +2439,7 @@ export class ScriptureReadingPanel extends ItemView {
   /** Long-press on a word card: insert the word and its address into the note at the cursor. */
   private insertWordIntoNote(word: InterlinearWord): void {
     const ed = this.getBestEditor();
-    if (!ed || !this.currentRef) { new Notice("Hyperbible: open a note first, then long-press the word again."); return; }
+    if (!ed || !this.currentRef) { new Notice("HyperBible: open a note first, then long-press the word again."); return; }
     const source = word.language === "greek" && OT_BOOKS.has(this.currentRef.book) ? "LXX" : undefined;
     void embedWord(ed, word, this.currentRef, source);
   }

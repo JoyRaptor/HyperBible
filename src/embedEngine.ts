@@ -1,7 +1,7 @@
 import { App, Editor, MarkdownView, Notice, type EditorPosition } from "obsidian";
 import { ScriptureRef, parseScriptureRefs, refToString } from "./parser";
 import { getScripture, VerseResult } from "./fetcher";
-import { HyperbibleSettings, VERSION_CODES } from "./settings";
+import { HyperBibleSettings, VERSION_CODES } from "./settings";
 import type { EmbedStyle } from "./settings";
 
 // ── Global embed style singleton ──────────────────────────────────────────────
@@ -46,10 +46,10 @@ function revealInsert(editor: Editor, from: EditorPosition, to: EditorPosition, 
     if (view && _app) _app.workspace.setActiveLeaf(view.leaf, { focus: true });
     editor.focus?.();
   } catch (error) {
-    console.debug("Hyperbible: could not scroll to the insert", error);
+    console.debug("HyperBible: could not scroll to the insert", error);
   }
   const where = view?.file ? ` into “${view.file.basename}”, line ${from.line + 1}` : "";
-  new Notice(`Hyperbible: ${what} inserted${where}.`);
+  new Notice(`HyperBible: ${what} inserted${where}.`);
 }
 
 /** Position after `text` inserted at `from`. */
@@ -69,7 +69,7 @@ export function clearCachedCursorOffset(): void {
 }
 
 /** Returns the last-used embed style, defaulting to settings if none set yet. */
-export function getGlobalEmbedStyle(settings: HyperbibleSettings): EmbedStyle {
+export function getGlobalEmbedStyle(settings: HyperBibleSettings): EmbedStyle {
   return _activeEmbedStyle ?? settings.embedding.defaultStyle;
 }
 
@@ -79,7 +79,7 @@ export function getGlobalEmbedStyle(settings: HyperbibleSettings): EmbedStyle {
  */
 export function setGlobalEmbedStyle(
   style: EmbedStyle,
-  settings: HyperbibleSettings,
+  settings: HyperBibleSettings,
   save: () => Promise<void>
 ): void {
   _activeEmbedStyle = style;
@@ -172,7 +172,7 @@ export function buildInterlinearTable(ref: ScriptureRef, words: InterlinearWord[
 export async function embedInterlinear(
   editor: Editor,
   ref: ScriptureRef,
-  settings: HyperbibleSettings
+  settings: HyperBibleSettings
 ): Promise<void> {
   withVersion = settings.embedding?.includeVersionBadge !== false;
   const active = getActiveInterlinear();
@@ -227,7 +227,7 @@ export async function embedAtCursor(
   editor: Editor,
   ref: ScriptureRef,
   style: EmbedStyle,
-  settings: HyperbibleSettings
+  settings: HyperBibleSettings
 ): Promise<void> {
   withVersion = settings.embedding?.includeVersionBadge !== false;
   const verse = await getScripture(ref, settings);
@@ -287,7 +287,7 @@ export async function embedSingleRef(
   editor: Editor,
   ref: ScriptureRef,
   style: EmbedStyle,
-  settings: HyperbibleSettings
+  settings: HyperBibleSettings
 ): Promise<void> {
   withVersion = settings.embedding?.includeVersionBadge !== false;
   const verse = await getScripture(ref, settings);
@@ -299,7 +299,7 @@ export async function embedSingleRef(
   const occurrence = findOccurrence(content, ref);
   const pos = occurrence?.start ?? -1;
   if (pos === -1) {
-    new Notice("Hyperbible: Could not locate reference in document.");
+    new Notice("HyperBible: Could not locate reference in document.");
     clearCachedCursorOffset();
     return;
   }
@@ -348,7 +348,7 @@ export async function embedSingleRef(
 /**
  * Inserts one interlinear word with its address at the cursor (long-press on a word card):
  *   μετανοῆσαι (metanoēsai, G3340) — 1 Samuel 15:29 LXX
- * The Strong's number and the verse address both get Hyperbible's hover cards in the note.
+ * The Strong's number and the verse address both get HyperBible's hover cards in the note.
  * `source` names the text when it isn't the default, e.g. "LXX" for Greek in an Old Testament book.
  */
 export async function embedWord(
@@ -378,7 +378,7 @@ export async function embedWord(
 export async function embedAllRefs(
   editor: Editor,
   style: EmbedStyle,
-  settings: HyperbibleSettings,
+  settings: HyperBibleSettings,
   onProgress?: (current: number, total: number) => void
 ): Promise<void> {
   withVersion = settings.embedding?.includeVersionBadge !== false;
@@ -386,7 +386,7 @@ export async function embedAllRefs(
   const refs = parseScriptureRefs(content);
 
   if (refs.length === 0) {
-    new Notice("Hyperbible: No scripture references found in this document.");
+    new Notice("HyperBible: No scripture references found in this document.");
     return;
   }
 
@@ -441,10 +441,10 @@ export async function embedAllRefs(
   }
 
   if (editor.getValue() !== content) {
-    new Notice("Hyperbible: the note changed while passages loaded. Run Embed All again.");
+    new Notice("HyperBible: the note changed while passages loaded. Run Embed All again.");
     return;
   }
   // Apply as a single transaction (one undo step)
   editor.setValue(updated);
-  new Notice(`Hyperbible: Embedded ${refs.length} reference${refs.length === 1 ? "" : "s"}.`);
+  new Notice(`HyperBible: Embedded ${refs.length} reference${refs.length === 1 ? "" : "s"}.`);
 }

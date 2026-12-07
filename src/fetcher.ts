@@ -1,6 +1,6 @@
 import { ScriptureRef, refToString, parseScriptureRefs, expandRef } from "./parser";
 import { mapToSwete } from "./versification";
-import { HyperbibleSettings, translationInfo } from "./settings";
+import { HyperBibleSettings, translationInfo } from "./settings";
 import { setKJVStoreRef } from "./searchIndex";
 import { ensureData } from "./dataLoader";
 import { ensureVersificationData } from "./versification";
@@ -293,7 +293,7 @@ export function clearScriptureCache(): void {
   CHAPTERS.clear();
 }
 
-export async function getScripture(ref: ScriptureRef, settings: HyperbibleSettings): Promise<VerseResult> {
+export async function getScripture(ref: ScriptureRef, settings: HyperBibleSettings): Promise<VerseResult> {
   await ensureKJVData();
   if (ref.book === "1 Enoch") await ensureData("enoch-charles.json", data => { enochSupplement = data; });
   if (settings.primaryTranslation === "LXX" || !kjvData[`${ref.book} ${ref.chapter}:${ref.verseStart}`] && ref.book !== "1 Enoch") {

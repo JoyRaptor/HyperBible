@@ -19,4 +19,4 @@ foreach ($file in @('main.js','manifest.json','styles.css')) {
 foreach ($file in @('kjv-formatted.json','enoch-charles.json')) {
   Copy-Item -LiteralPath (Join-Path $project "runtime-data\$file") -Destination $plugin -Force
 }
-Write-Output "Deployed Hyperbible to $plugin. Reload the plugin or restart Obsidian."
+Write-Output "Deployed HyperBible to $plugin. Reload the plugin or restart Obsidian."

@@ -22,7 +22,7 @@ export function loadBundledFont(key: string): Promise<void> {
   if (!task) {
     task = register(key).catch(error => {
       loaded.delete(key);
-      console.warn(`Hyperbible: could not load the ${key} font`, error);
+      console.warn(`HyperBible: could not load the ${key} font`, error);
     });
     loaded.set(key, task);
   }

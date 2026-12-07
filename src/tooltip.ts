@@ -8,7 +8,7 @@ import { ScriptureRef, refToString, parseScriptureRefs, previewRef } from "./par
 import { getScripture, sourceLabel } from "./fetcher";
 import { fillVersionMenu } from "./versionMenu";
 import { embedSingleRef, embedInterlinear, getGlobalEmbedStyle, setGlobalEmbedStyle, setCachedCursorOffset, clearCachedCursorOffset, embedWord } from "./embedEngine";
-import { HyperbibleSettings, VERSION_CODES, DEFAULT_SETTINGS } from "./settings";
+import { HyperBibleSettings, VERSION_CODES, DEFAULT_SETTINGS } from "./settings";
 import { renderGrammar } from "./grammarView";
 import { readGrammar, scholarLine, tileLabel } from "./grammar";
 import {
@@ -40,7 +40,7 @@ const BTN_H = "24px";
 export class ScriptureTooltip {
   private el: HTMLElement;
   private app: App;
-  settings: HyperbibleSettings;
+  settings: HyperBibleSettings;
   private currentRef: ScriptureRef | null = null;
   private _lastEditor: Editor | null = null;
 
@@ -112,7 +112,7 @@ export class ScriptureTooltip {
   }
   private saveSettings: () => Promise<void>;
 
-  constructor(app: App, settings: HyperbibleSettings, saveSettings: () => Promise<void>) {
+  constructor(app: App, settings: HyperBibleSettings, saveSettings: () => Promise<void>) {
     this.app      = app;
     this.settings = settings;
     this.saveSettings = saveSettings;

@@ -1,7 +1,7 @@
 """Build the two release downloads into dist/:
 
   hyperbible.zip            the plugin folder, with all Bible/lexicon data and license notices
-  Hyperbible-demo-vault.zip the demo vault with that plugin preinstalled, opening on "Start Here"
+  HyperBible-demo-vault.zip the demo vault with that plugin preinstalled, opening on "Start Here"
 
 The plugin is taken from the demo vault's installed copy (which holds the full data set), so install
 the current build there first:  cp main.js styles.css manifest.json <vault>/.obsidian/plugins/hyperbible/
@@ -41,17 +41,17 @@ for f in ("main.js", "styles.css", "manifest.json", "LICENSE", "THIRD-PARTY-NOTI
     shutil.copy(os.path.join(repo, f), plugin)
 shutil.copytree(os.path.join(repo, "LICENSES"), os.path.join(plugin, "LICENSES"))
 # Desktop wallpaper art for anyone who wants it (lives in the plugin folder; Obsidian ignores it).
-shutil.copy(os.path.join(repo, "docs", "brand", "scripture-scribe-faith-grace.jpg"), os.path.join(plugin, "Hyperbible wallpaper.jpg"))
+shutil.copy(os.path.join(repo, "docs", "brand", "scripture-scribe-faith-grace.jpg"), os.path.join(plugin, "HyperBible wallpaper.jpg"))
 with open(os.path.join(plugin, "INSTALL.txt"), "w", encoding="utf8") as f:
-    f.write("Hyperbible - install\n"
+    f.write("HyperBible - install\n"
             "1. Copy THIS folder (\"hyperbible\") into:  <your vault>/.obsidian/plugins/\n"
-            "2. In Obsidian: Settings -> Community plugins -> turn off Restricted mode -> refresh -> enable Hyperbible.\n"
+            "2. In Obsidian: Settings -> Community plugins -> turn off Restricted mode -> refresh -> enable HyperBible.\n"
             "Full guide: https://github.com/JoyRaptor/HyperBible#-install-in-2-minutes\n"
             "Licenses: LICENSE (plugin code, MIT) and THIRD-PARTY-NOTICES.md (bundled Bible and lexicon data).\n")
 zipdir(stage, "hyperbible", os.path.join(repo, "dist", "hyperbible.zip"))
 
 # Demo vault: notes, theme and settings, the plugin above, its skins, and a workspace opening "Start Here".
-demo = os.path.join(stage, "Hyperbible-demo-vault")
+demo = os.path.join(stage, "HyperBible-demo-vault")
 shutil.copytree(vault, demo, ignore=lambda d, names: [n for n in names if n == "workspace.json" or n.endswith(".bak")
     or n.startswith("vault-index-cache") or (same(d, os.path.join(vault, ".obsidian", "plugins")) and n in OLD_IDS)])
 demo_plugin = os.path.join(demo, ".obsidian", "plugins", "hyperbible")
@@ -78,5 +78,5 @@ with open(os.path.join(demo, ".obsidian", "workspace.json"), "w", encoding="utf8
     json.dump({"main": {"id": "m", "type": "split", "direction": "vertical",
                         "children": [{"id": "t", "type": "tabs", "children": [leaf]}]},
                "active": "l", "lastOpenFiles": ["Start Here.md"]}, f, indent=1)
-zipdir(stage, "Hyperbible-demo-vault", os.path.join(repo, "dist", "Hyperbible-demo-vault.zip"))
+zipdir(stage, "HyperBible-demo-vault", os.path.join(repo, "dist", "HyperBible-demo-vault.zip"))
 shutil.rmtree(stage, ignore_errors=True)
